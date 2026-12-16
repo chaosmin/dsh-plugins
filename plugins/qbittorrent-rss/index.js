@@ -632,7 +632,7 @@ function looseText(value) {
 /** Trailing season/quarter/cour markers that do not name a different show. */
 const SEASON_MARKER = /(?:[\s·・]*(?:第\s*[0-9一二三四五六七八九十百]+\s*[季期部度]|(?:season|part)\s*\d{1,2}|s\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|第?\s*\d{1,2}\s*(?:クール|cour)|前半|後半|后半))$/iu
 
-/** Names plus their base forms without a season or cour suffix. */
+/** Names plus their base forms without a season/cour suffix or bracketed tags. */
 function animeNameVariants(anime) {
   const variants = []
   for (const name of animeNameList(anime)) {
@@ -643,6 +643,12 @@ function animeNameVariants(anime) {
       base = base.replace(SEASON_MARKER, '').trim()
     }
     if (base !== '' && base !== name) variants.push(base)
+    // Feeds often move a bracketed marker like [Re] to the end or drop it:
+    // "Battle Spirits [Re] 絕界之空" is posted as "Battle Spirits 絕界之空 - Re".
+    for (const candidate of [name, base]) {
+      const stripped = candidate.replace(/[\[【][^\]】]*[\]】]/g, ' ').replace(/\s+/g, ' ').trim()
+      if (stripped !== '' && stripped !== candidate) variants.push(stripped)
+    }
   }
   return [...new Set(variants)]
 }

@@ -715,9 +715,10 @@ window.__ModuleLoader__.load({
             return { ok: false, ...failure }
           }
           if (payload.ok !== true) {
-            const failure = { code: payload.code, message: payload.message }
+            // Keep extra fields such as {query}; error localization interpolates them.
+            const failure = { ...payload, ok: false }
             if (current) setActionError(failure)
-            return { ok: false, ...failure }
+            return failure
           }
           if (current) {
             // The Host answered, so a transient read failure is over.
@@ -755,7 +756,7 @@ window.__ModuleLoader__.load({
           if (!response.ok || payload === null) {
             return { ok: false, code: 'transport', message: `HTTP ${response.status}` }
           }
-          if (payload.ok !== true) return { ok: false, code: payload.code, message: payload.message }
+          if (payload.ok !== true) return { ...payload, ok: false }
           return { ok: true, suggestion: payload.suggestion }
         } catch (cause) {
           return { ok: false, code: 'transport', message: String(cause) }
@@ -778,7 +779,7 @@ window.__ModuleLoader__.load({
           if (!response.ok || payload === null) {
             return { ok: false, code: 'transport', message: `HTTP ${response.status}` }
           }
-          if (payload.ok !== true) return { ok: false, code: payload.code, message: payload.message }
+          if (payload.ok !== true) return { ...payload, ok: false }
           return { ok: true, inventory: payload.inventory }
         } catch (cause) {
           return { ok: false, code: 'transport', message: String(cause) }
