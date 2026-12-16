@@ -54,6 +54,7 @@ while IFS= read -r f; do
 done <<< "$files"
 for pkg in plugins/*/package.json; do
   [[ -f "$pkg" ]] || continue
+  [[ -f "$(dirname "$pkg")/README.md" ]] || err "$(dirname "$pkg"): missing README.md"
   node -e '
     const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
     const miss = ["name", "version", "exports", "dsh"].filter(k => p[k] === undefined)

@@ -1,12 +1,12 @@
 # dsh-plugins
 
-个人 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）插件仓库。一个目录一个插件，以本地 `link:` 依赖挂进 DSH profile，多台机器通过 git 同步。
+[DeepSeek Harness](https://github.com/deepseek-ai)（DSH）插件合集。一个目录一个插件，以本地 `link:` 依赖挂进 DSH profile，多台机器通过 git 同步。
 
 ## 插件
 
 | 插件 | 说明 |
 | --- | --- |
-| [`qbittorrent-rss`](plugins/qbittorrent-rss/docs/DETAIL.md) | 左侧栏页面 + Agent 工具，管理 qBittorrent 的 RSS 订阅与自动下载规则 |
+| [`qbittorrent-rss`](plugins/qbittorrent-rss/README.md) | 左侧栏页面 + Agent 工具，管理 qBittorrent 的 RSS 订阅与自动下载规则 |
 
 ## 在一台机器上安装
 
@@ -52,7 +52,7 @@ Web UI 账号密码在插件页面里登录保存，存进 DSH 凭据库，不�
 | --- | --- |
 | `AGENTS.md` / `CLAUDE.md` | AI 代理在本仓库的硬性规则：不提交内网地址、账号、密钥、个人路径 |
 | `.githooks/pre-commit` | 对暂存文件运行 `scripts/check.sh --staged` |
-| `scripts/check.sh` | 内网 IP / 家目录路径 / 邮箱 / 硬编码凭据扫描，gitleaks（已安装时），JS 语法、JSON、`package.json` 必填字段 |
+| `scripts/check.sh` | 每个插件必须有 `README.md`；内网 IP / 家目录路径 / 邮箱 / 硬编码凭据扫描，gitleaks（已安装时），JS 语法、JSON、`package.json` 必填字段 |
 | `.github/workflows/gate.yml` | CI：gitleaks 扫全部历史 + `scripts/check.sh` |
 
 本地手动检查：`scripts/check.sh`。建议 `brew install gitleaks` 获得完整规则。
@@ -60,4 +60,8 @@ Web UI 账号密码在插件页面里登录保存，存进 DSH 凭据库，不�
 
 ## 新增插件
 
-按 `AGENTS.md` 的目录结构建 `plugins/<name>/`，包名用 `@local/<name>`，在上表登记。
+按 `AGENTS.md` 的目录结构建 `plugins/<name>/`，包名用 `@local/<name>`，必须附带 `README.md`（用途、前置条件、安装、配置、使用），并在上表登记。欢迎 PR。
+
+## 许可证
+
+[MIT](LICENSE)
