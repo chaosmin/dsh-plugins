@@ -142,7 +142,10 @@ anime:
   historical rows from the plugin's `downloads` table, newest first and by
   descending episode when several were added in the same second. Each labelled
   episode is mapped to its Sonarr episode so the view also says whether that
-  episode is already imported (imported status green, not imported red).
+  episode is already imported (imported status green, not imported red). For a
+  subscribed anime, a magnet input below the list adds a missed episode: it uses
+  the rule's Sonarr tag, save path and category, and the magnet is stored in both
+  `anime_links` and `downloads` immediately.
 - **RSS**: the rule's watched feeds, must/must-not filters, tags and how many
   archived links / qBittorrent episodes exist.
 

@@ -207,15 +207,24 @@ window.__ModuleLoader__.load({
       'anime.detailDownloadHistory': '历史记录',
       'anime.detailDownloadImported': 'Sonarr 已导入',
       'anime.detailDownloadNotImported': 'Sonarr 未导入',
+      'anime.detailMagnetTitle': '手动添加磁力链',
+      'anime.detailMagnetHint': '用于补下 RSS 错过的集数；会带上本规则的 Sonarr tag、保存路径和分类，下载完成后由现有重命名钩子自动导入 Sonarr。',
+      'anime.detailMagnetPlaceholder': '粘贴磁力链，例如 magnet:?xt=urn:btih:...',
+      'anime.detailMagnetAdd': '添加磁力链',
+      'anime.detailMagnetAdding': '添加中…',
+      'anime.detailMagnetNoRule': '这条番还没有 RSS 订阅；先创建订阅，再手动补磁力链。',
       'anime.detailDownloadState': '状态：{state}',
       'anime.detailDownloadProgress': '进度：{percent}%',
       'anime.detailDownloadSavePath': '保存到：{path}',
       'toast.animeSubscribed': '已创建 RSS 订阅「{rule}」',
       'toast.animeSubscribedNoSonarr': '已创建 RSS 订阅「{rule}」，但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
       'toast.animeSubscribedSource': '已创建 RSS 订阅「{rule}」（源：{source}）',
+      'toast.magnetAdded': '磁力链已添加，下载后会按规则 tag 自动导入 Sonarr',
       'toast.animeSubscribedSourceNoSonarr': '已创建 RSS 订阅「{rule}」（源：{source}），但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
       'error.dbNotConfigured': '还没有配置 MySQL 连接（环境变量 QBT_RSS_MYSQL_URL）',
       'error.badSeason': '季度参数不合法。',
+      'error.notSubscribed': '这个番剧还没有 RSS 订阅规则。',
+      'error.duplicateTorrent': 'qBittorrent 里已经有这个磁力链对应的种子了。',
       'count.feeds': '{count} 个订阅源',
       'count.rules': '{count} 条规则',
     }
@@ -404,15 +413,24 @@ window.__ModuleLoader__.load({
       'anime.detailDownloadHistory': 'History',
       'anime.detailDownloadImported': 'In Sonarr',
       'anime.detailDownloadNotImported': 'Not in Sonarr',
+      'anime.detailMagnetTitle': 'Add a magnet link manually',
+      'anime.detailMagnetHint': 'Use this to fill an episode RSS missed. The rule’s Sonarr tag, save path and category are attached, so the rename hook imports it after download.',
+      'anime.detailMagnetPlaceholder': 'Paste a magnet link, e.g. magnet:?xt=urn:btih:...',
+      'anime.detailMagnetAdd': 'Add magnet',
+      'anime.detailMagnetAdding': 'Adding…',
+      'anime.detailMagnetNoRule': 'This anime has no RSS subscription yet; create one before adding a magnet manually.',
       'anime.detailDownloadState': 'State: {state}',
       'anime.detailDownloadProgress': 'Progress: {percent}%',
       'anime.detailDownloadSavePath': 'Saved to: {path}',
       'toast.animeSubscribed': 'Created RSS subscription “{rule}”',
       'toast.animeSubscribedNoSonarr': 'Created RSS subscription “{rule}”, but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
       'toast.animeSubscribedSource': 'Created RSS subscription “{rule}” (source: {source})',
+      'toast.magnetAdded': 'Magnet added; it will import into Sonarr after download',
       'toast.animeSubscribedSourceNoSonarr': 'Created RSS subscription “{rule}” (source: {source}), but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
       'error.dbNotConfigured': 'MySQL is not configured yet (environment variable QBT_RSS_MYSQL_URL)',
       'error.badSeason': 'The season value is not valid.',
+      'error.notSubscribed': 'This anime has no RSS subscription rule yet.',
+      'error.duplicateTorrent': 'qBittorrent already has the torrent for that magnet link.',
       'count.feeds': '{count} feeds',
       'count.rules': '{count} rules',
     }
@@ -430,6 +448,8 @@ window.__ModuleLoader__.load({
       'anime/db-not-configured': 'error.dbNotConfigured',
       'anime/bad-season': 'error.badSeason',
       'anime/not-found': 'error.not-found',
+      'anime/not-subscribed': 'error.notSubscribed',
+      'qb/duplicate-torrent': 'error.duplicateTorrent',
       'qb/not-found': 'error.not-found',
       'qb/invalid-argument': 'error.invalid',
       'qb/invalid-base-url': 'error.invalid',
@@ -578,6 +598,10 @@ window.__ModuleLoader__.load({
 .qb-progress > span{display:block;height:100%;background:var(--dsw-alias-brand-primary)}
 .qb-kv{font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);word-break:break-word}
 .qb-anime-detail-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qb-manual-magnet{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:0.5px solid var(--dsw-alias-border-l1)}
+.qb-manual-magnet-row{display:flex;gap:8px;align-items:center}
+.qb-manual-magnet-row input{flex:1;min-width:0;height:34px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
+.qb-manual-magnet-row input:focus{border-color:var(--dsw-alias-brand-primary)}
 .qb-switch{position:relative;flex:none;width:34px;height:20px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background .15s}
 .qb-switch::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-switch-thumb,#fff);transition:transform .15s}
 .qb-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary)}
@@ -1616,6 +1640,9 @@ window.__ModuleLoader__.load({
         const [loading, setLoading] = useState(true)
         const [error, setError] = useState(null)
         const [busy, setBusy] = useState(false)
+        const [magnet, setMagnet] = useState('')
+        const [magnetBusy, setMagnetBusy] = useState(false)
+        const [magnetFailure, setMagnetFailure] = useState(null)
 
         const load = async () => {
           setLoading(true)
@@ -1640,6 +1667,20 @@ window.__ModuleLoader__.load({
             setError(outcome)
             return
           }
+          await load()
+        }
+
+        const addMagnet = async () => {
+          if (magnetBusy || detail === null || magnet.trim() === '') return
+          setMagnetBusy(true)
+          setMagnetFailure(null)
+          const outcome = await props.onAddMagnet(detail.anime.animeId, magnet.trim())
+          setMagnetBusy(false)
+          if (outcome.ok !== true) {
+            setMagnetFailure(outcome)
+            return
+          }
+          setMagnet('')
           await load()
         }
 
@@ -1682,6 +1723,30 @@ window.__ModuleLoader__.load({
         const sonarrTone = stats === null
           ? undefined
           : airedMissing > 0 ? 'error' : (stats.episodeFileCount ?? 0) > 0 ? 'ok' : undefined
+
+        const magnetForm = h('div', { className: 'qb-manual-magnet' },
+          h('div', { className: 'qb-kv' }, translate('anime.detailMagnetTitle')),
+          h('div', { className: 'qb-manual-magnet-row' },
+            h('input', {
+              type: 'text',
+              value: magnet,
+              placeholder: translate('anime.detailMagnetPlaceholder'),
+              'aria-label': translate('anime.detailMagnetPlaceholder'),
+              onChange: (event) => { setMagnet(event.target.value) },
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void addMagnet()
+                }
+              },
+            }),
+            h('button', {
+              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+              disabled: magnetBusy || magnet.trim() === '',
+              onClick: () => { void addMagnet() },
+            }, magnetBusy ? translate('anime.detailMagnetAdding') : translate('anime.detailMagnetAdd'))),
+          h('div', { className: 'qb-hint' }, translate('anime.detailMagnetHint')),
+          magnetFailure === null ? null : h(FormFailure, { failure: magnetFailure }))
 
         const top = h('div', { className: 'qb-anime-detail-top' },
           back,
@@ -1837,7 +1902,10 @@ window.__ModuleLoader__.load({
                       ? h('div', { className: 'qb-progress' },
                         h('span', { style: { width: `${percent}%` } }))
                       : null)
-                }))))
+                })),
+            rss.subscribed
+              ? magnetForm
+              : h('div', { className: 'qb-hint' }, translate('anime.detailMagnetNoRule'))))
       }
 
       /** 新番 tab: season dropdown and anime rows from the MySQL store. */
@@ -1929,6 +1997,7 @@ window.__ModuleLoader__.load({
             revision: props.revision,
             onBack: closeDetail,
             onSubscribe: props.onSubscribe,
+            onAddMagnet: props.onAddMagnet,
             onOpenRedownload: props.onOpenRedownload,
           })
         }
@@ -2065,6 +2134,13 @@ window.__ModuleLoader__.load({
               notify(result.sonarr ? 'toast.animeSubscribed' : 'toast.animeSubscribedNoSonarr', params)
             }
           }
+          return outcome
+        }, [run, notify])
+
+        /** Add one manual magnet from an anime detail page. */
+        const addAnimeMagnet = useCallback(async (animeId, magnet) => {
+          const outcome = await run('addMagnet', { animeId, magnet }, `magnet:${animeId}`)
+          if (outcome.ok === true) notify('toast.magnetAdded')
           return outcome
         }, [run, notify])
 
@@ -2205,6 +2281,7 @@ window.__ModuleLoader__.load({
           ? h(AnimeTab, {
             t: translate,
             onSubscribe: subscribeAnime,
+            onAddMagnet: addAnimeMagnet,
             onOpenRedownload: openRedownload,
             revision: state,
           })

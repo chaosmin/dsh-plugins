@@ -202,6 +202,17 @@ function episodeNumberFromTitle(title) {
   return match === null ? undefined : Number(match[1])
 }
 
+/** Display name embedded in a magnet link, when present. */
+function magnetDisplayName(magnet) {
+  const match = /[?&]dn=([^&]*)/i.exec(String(magnet ?? ''))
+  if (match === null || match[1] === '') return ''
+  try {
+    return decodeURIComponent(match[1].replace(/\+/g, ' ')).trim()
+  } catch {
+    return ''
+  }
+}
+
 /** Nearest Sonarr season to a feed article, by publication and air dates. */
 function nearestSonarrSeason(time, episodes) {
   if (!Number.isFinite(time)) return null
@@ -1364,6 +1375,21 @@ function createConnector(options) {
       return { added, skipped, requested: rows.length }
     },
 
+    /** Add one manual magnet link with explicit qBittorrent parameters. */
+    async addMagnet(magnet, options = {}) {
+      const trimmed = String(magnet ?? '').trim()
+      if (trimmed === '' || !/^magnet:\?/i.test(trimmed)) throw new QbError('qb/invalid-argument', 'magnet link must start with magnet:?')
+      const form = { urls: trimmed }
+      if (typeof options.savePath === 'string' && options.savePath !== '') form.savepath = options.savePath
+      if (typeof options.category === 'string' && options.category !== '') form.category = options.category
+      if (Array.isArray(options.tags) && options.tags.length > 0) form.tags = options.tags.join(',')
+      if (options.paused === true) form.paused = 'true'
+      const response = await send('/api/v2/torrents/add', { method: 'POST', form })
+      if (response.ok) return { added: true }
+      if (response.status === 409) throw new QbError('qb/duplicate-torrent', 'qBittorrent already has this torrent', response.status)
+      throw await failure('/api/v2/torrents/add', response)
+    },
+
     /**
      * Propose a rule for one show: scan every feed, keep the ones that publish
      * it, and choose the feed that released the current episode earliest.
@@ -1684,6 +1710,7 @@ export function apply(ctx, config = {}) {
       )
     },
     subscribeAnime: async request => subscribeAnime(request.animeId),
+    addMagnet: async request => addManualMagnet(request.animeId, request.magnet),
   }
 
   /** Failure envelope shared by both callers. */
@@ -2290,6 +2317,72 @@ export function apply(ctx, config = {}) {
       feeds: 1,
       links: rows.length,
     }
+  }
+
+  /** Add one magnet to qBittorrent for a subscribed anime and archive the link. */
+  async function addManualMagnet(animeId, magnetInput) {
+    const magnet = String(magnetInput ?? '').trim()
+    if (!/^magnet:\?/i.test(magnet) || !/[?&]xt=urn:btih:/i.test(magnet)) {
+      throw new QbError('qb/invalid-argument', 'enter a magnet link with xt=urn:btih')
+    }
+    const store = await getStore()
+    const anime = await store.animeById(String(animeId ?? ''))
+    if (anime === undefined) throw new QbError('anime/not-found', `no anime with id ${String(animeId)}`)
+    const [rules, subscriptions] = await Promise.all([connector.rules(), store.subscriptions()])
+    const ruleName = subscriptions.find(row => row.anime_id === anime.animeId)?.rule_name ?? ''
+    const rule = ruleName !== '' ? rules[ruleName] : undefined
+    if (rule === undefined || rule === null) {
+      throw new QbError('anime/not-subscribed', 'this anime has no RSS subscription rule yet')
+    }
+    const category = (typeof rule.assignedCategory === 'string' && rule.assignedCategory !== '')
+      ? rule.assignedCategory
+      : (typeof rule.torrentParams?.category === 'string' && rule.torrentParams.category !== ''
+        ? rule.torrentParams.category
+        : (sonarr.configured ? await sonarrTvCategory() : ''))
+    const savePath = (typeof rule.savePath === 'string' && rule.savePath !== '')
+      ? rule.savePath
+      : (typeof rule.torrentParams?.save_path === 'string' ? rule.torrentParams.save_path : '')
+    let tags = ruleTags(rule)
+    if (tags.length === 0) {
+      const series = matchSeriesForAnime(await loadSeries(), anime)
+      if (series !== null) tags = [series.title]
+    }
+    const hash = infoHashOf(magnet)
+    if (hash === '') throw new QbError('qb/invalid-argument', 'magnet link has no usable info hash')
+    const name = magnetDisplayName(magnet) || `手动添加 ${hash.slice(0, 12)}`
+    await connector.addMagnet(magnet, { savePath, category, tags, paused: rule.addPaused === true })
+    const now = Date.now()
+    await Promise.all([
+      store.upsertLinks([{
+        linkHash: linkHash(`${ruleName}|${magnet}`, magnet, name),
+        animeId: anime.animeId,
+        ruleName,
+        feedPath: '手动添加',
+        feedUrl: Array.isArray(rule.affectedFeeds) ? (rule.affectedFeeds[0] ?? '') : '',
+        title: name,
+        link: '',
+        magnet,
+        infoHash: hash,
+        episode: episodeOf(name) ?? null,
+        publishedAt: now,
+      }]),
+      store.upsertDownloads([{
+        torrentHash: hash,
+        animeId: anime.animeId,
+        ruleName,
+        name,
+        magnetUri: magnet,
+        infoHash: hash,
+        episode: episodeOf(name) ?? null,
+        savePath: savePath || null,
+        category: category || null,
+        tags: tags.join(','),
+        state: 'added',
+        addedOn: Math.floor(now / 1000),
+        completionOn: null,
+      }]),
+    ])
+    return { animeId: anime.animeId, ruleName, hash, name, tags }
   }
 
   /**
