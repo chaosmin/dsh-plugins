@@ -51,11 +51,11 @@ window.__ModuleLoader__.load({
       'field.pathHint': '例如 「动画/字幕组」；留空则由 qBittorrent 自动命名',
       'field.ruleName': '规则名称',
       'rule.query': '番剧名称',
-      'rule.queryHint': '只填番剧名即可：会在所有匹配的订阅源里拉取全部链接，并自动填好包含/不包含和监视的源',
+      'rule.queryHint': '只填番剧名即可：按更新最全、再按更新最早的顺序选一个源，并自动填好包含/不包含和监视的源',
       'rule.find': '查找并填充',
       'rule.searching': '查找中…',
       'placeholder.query': '例如 某暗部的少女共栖',
-      'rule.found': '将拉取 {feeds} 个源的全部 {count} 条匹配文章（最新 {time}）',
+      'rule.found': '已选源「{feed}」：{count} 条匹配（最新 {time}）',
       'rule.moreCandidates': '另有 {count} 个源也有这部番',
       'field.mustContain': '必须包含',
       'field.mustNotContain': '不能包含',
@@ -200,6 +200,8 @@ window.__ModuleLoader__.load({
       'anime.detailDownloadSavePath': '保存到：{path}',
       'toast.animeSubscribed': '已创建 RSS 订阅「{rule}」',
       'toast.animeSubscribedNoSonarr': '已创建 RSS 订阅「{rule}」，但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
+      'toast.animeSubscribedSource': '已创建 RSS 订阅「{rule}」（源：{source}）',
+      'toast.animeSubscribedSourceNoSonarr': '已创建 RSS 订阅「{rule}」（源：{source}），但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
       'error.dbNotConfigured': '还没有配置 MySQL 连接（环境变量 QBT_RSS_MYSQL_URL）',
       'error.badSeason': '季度参数不合法。',
       'count.feeds': '{count} 个订阅源',
@@ -234,11 +236,11 @@ window.__ModuleLoader__.load({
       'field.pathHint': 'For example “Anime/Sub group”; leave empty to let qBittorrent name it',
       'field.ruleName': 'Rule name',
       'rule.query': 'Show name',
-      'rule.queryHint': 'Just the show name: the plugin pulls every link from every matching feed and fills in the filters and watched feeds',
+      'rule.queryHint': 'Just the show name: the plugin ranks feeds by the latest episode and earliest release, picks one source, and fills in the filters and watched feed',
       'rule.find': 'Find and fill',
       'rule.searching': 'Searching…',
       'placeholder.query': 'For example, a show title',
-      'rule.found': 'Pulls every match from {feeds} feeds: {count} articles (newest {time})',
+      'rule.found': 'Using “{feed}”: {count} matches (newest {time})',
       'rule.moreCandidates': '{count} other feeds also carry it',
       'field.mustContain': 'Must contain',
       'field.mustNotContain': 'Must not contain',
@@ -383,6 +385,8 @@ window.__ModuleLoader__.load({
       'anime.detailDownloadSavePath': 'Saved to: {path}',
       'toast.animeSubscribed': 'Created RSS subscription “{rule}”',
       'toast.animeSubscribedNoSonarr': 'Created RSS subscription “{rule}”, but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
+      'toast.animeSubscribedSource': 'Created RSS subscription “{rule}” (source: {source})',
+      'toast.animeSubscribedSourceNoSonarr': 'Created RSS subscription “{rule}” (source: {source}), but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
       'error.dbNotConfigured': 'MySQL is not configured yet (environment variable QBT_RSS_MYSQL_URL)',
       'error.badSeason': 'The season value is not valid.',
       'count.feeds': '{count} feeds',
@@ -1232,7 +1236,7 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'qb-notice' },
             h('span', { className: 'qb-notice-text' },
               translate('rule.found', {
-                feeds: suggestion.feedCount ?? suggestion.feeds?.length ?? 1,
+                feed: suggestion.feedPath ?? suggestion.feed ?? '',
                 time: formatTime(suggestion.newest),
                 count: suggestion.matchCount,
               }),
@@ -1921,9 +1925,15 @@ window.__ModuleLoader__.load({
           const outcome = await run('subscribeAnime', { animeId: anime.animeId }, `anime:${anime.animeId}`)
           if (outcome.ok === true) {
             const result = outcome.result ?? {}
-            notify(result.sonarr ? 'toast.animeSubscribed' : 'toast.animeSubscribedNoSonarr', {
+            const params = {
               rule: result.ruleName ?? anime.titleZh,
-            })
+              source: result.source ?? '',
+            }
+            if (result.created === true && result.source) {
+              notify(result.sonarr ? 'toast.animeSubscribedSource' : 'toast.animeSubscribedSourceNoSonarr', params)
+            } else {
+              notify(result.sonarr ? 'toast.animeSubscribed' : 'toast.animeSubscribedNoSonarr', params)
+            }
           }
           return outcome
         }, [run, notify])

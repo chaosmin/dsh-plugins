@@ -193,6 +193,62 @@ function episodeOf(title) {
   return undefined
 }
 
+/** Numeric episode from a release title, for comparing feeds. */
+function episodeNumberFromTitle(title) {
+  const label = episodeOf(title)
+  if (label === undefined) return undefined
+  if (/^\d+$/.test(label)) return Number(label)
+  const match = /^S\d+E(\d+)$/.exec(label)
+  return match === null ? undefined : Number(match[1])
+}
+
+/** Ranking facts for one feed's matching articles. */
+function rankFacts(hits) {
+  let newest = 0
+  let latestEpisode = 0
+  let latestAt = Infinity
+  const labels = new Set()
+  for (const article of hits) {
+    if (Number.isFinite(article.time)) newest = Math.max(newest, article.time)
+    const label = episodeOf(article.title)
+    if (label === undefined) continue
+    labels.add(label)
+    const number = episodeNumberFromTitle(article.title)
+    if (number === undefined) continue
+    if (number > latestEpisode) {
+      latestEpisode = number
+      latestAt = article.time
+    } else if (number === latestEpisode) {
+      latestAt = Math.min(latestAt, article.time)
+    }
+  }
+  return {
+    latestEpisode,
+    episodeCount: labels.size,
+    latestAt: Number.isFinite(latestAt) ? latestAt : newest,
+    newest,
+  }
+}
+
+/**
+ * Pick one feed: the feed with the newest/latest episode ("most complete")
+ * first, then the one that released that episode earliest, then more matched
+ * episodes, newest article, and a stable path order.
+ */
+function rankFeedCandidates(candidates) {
+  const ranked = candidates.map(candidate => ({
+    ...candidate,
+    facts: rankFacts(candidate.hits),
+  }))
+  return ranked.sort((left, right) =>
+    right.facts.latestEpisode - left.facts.latestEpisode
+    || right.facts.episodeCount - left.facts.episodeCount
+    || left.facts.latestAt - right.facts.latestAt
+    || left.facts.newest - right.facts.newest
+    || right.hits.length - left.hits.length
+    || String(left.feed?.path ?? left.path ?? '').localeCompare(String(right.feed?.path ?? right.path ?? '')))
+}
+
 /** Compress episode labels into a readable list, e.g. `01–09, 12`. */
 function formatEpisodes(labels) {
   const numeric = labels.filter(label => /^\d+$/.test(label)).map(Number).sort((left, right) => left - right)
@@ -640,6 +696,10 @@ function createSonarrClient({ url, apiKey }) {
     async episodeFiles(seriesId) {
       return await request(`/api/v3/episodefile?seriesId=${encodeURIComponent(String(seriesId))}`)
     },
+    /** Download clients, used to read the Sonarr category name for qBittorrent. */
+    async downloadClients() {
+      return await request('/api/v3/downloadclient')
+    },
     /** Search the TVDB catalog for a name. */
     async lookup(term) {
       return await request(`/api/v3/series/lookup?term=${encodeURIComponent(term)}`)
@@ -1054,32 +1114,39 @@ function createConnector(options) {
       if (matched.length === 0) {
         throw new QbError('qb/no-match', `no subscribed feed has an article containing "${text}"`, undefined, { query: text })
       }
-      const allHits = matched.flatMap(feed => feed.hits)
-      const newestHit = [...allHits].sort((left, right) => right.time - left.time)[0]
+      const ranked = rankFeedCandidates(matched)
+      const chosen = ranked[0]
+      const newestHit = [...chosen.hits].sort((left, right) => right.time - left.time)[0]
       const showName = canonicalName(newestHit.title, text)
-      // Pull every link: OR the query and the canonical name, one token group each.
-      const groups = [...new Set([text, showName]
-        .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
-        .filter(name => name !== ''))]
-      const newestOverall = matched.reduce((latest, feed) => Math.max(latest, feed.newest), 0)
-      const titles = [...allHits].sort((left, right) => right.time - left.time).map(article => article.title)
+      const titles = chosen.hits
+        .filter(article => foldText(article.title).includes(foldText(showName)))
+        .sort((left, right) => right.time - left.time)
+        .map(article => article.title)
+      // Count quality/language groups on actual episode releases, so posts such
+      // as translator recruitment cannot erase the majority.
+      const releaseTitles = titles.filter(title => episodeNumberFromTitle(title) !== undefined)
+      const groupTitles = releaseTitles.length > 0 ? releaseTitles : titles
       return {
         query: text,
         name: showName || text,
-        mustContain: groups.join('|'),
-        mustNotContain: batchMarkers(matched),
-        feedPath: matched.map(feed => feed.path).join('、'),
-        feeds: matched.map(feed => feed.path),
-        feedCount: matched.length,
-        affectedFeeds: matched.map(feed => feed.url),
-        newest: new Date(newestOverall).toISOString(),
-        matchCount: titles.length,
+        mustContain: composeContain(showName, favouriteResolution(groupTitles), favouriteLanguageGroup(groupTitles)),
+        mustNotContain: batchMarkers([chosen]),
+        feedPath: chosen.path,
+        feedUrl: chosen.url,
+        feeds: [chosen.path],
+        feedCount: 1,
+        affectedFeeds: [chosen.url],
+        newest: new Date(chosen.facts.newest).toISOString(),
+        latestAt: new Date(chosen.facts.latestAt).toISOString(),
+        latestEpisode: chosen.facts.latestEpisode,
+        matchCount: chosen.hits.length,
         samples: titles.slice(0, 3),
-        candidates: matched.map(feed => ({
+        candidates: ranked.map(feed => ({
           feedPath: feed.path,
           feedUrl: feed.url,
           matchCount: feed.hits.length,
-          newest: new Date(feed.newest).toISOString(),
+          newest: new Date(feed.facts.newest).toISOString(),
+          latestEpisode: feed.facts.latestEpisode,
         })),
       }
     },
@@ -1139,14 +1206,16 @@ function createConnector(options) {
         if (patch?.[field] !== undefined) next[field] = patch[field]
       }
       if (Array.isArray(patch?.affectedFeeds)) next.affectedFeeds = patch.affectedFeeds
+      // qBittorrent reads these from torrentParams when it actually adds a
+      // torrent; keep them in step with the top-level rule fields every save.
+      const torrentParams = { ...(next.torrentParams ?? {}) }
+      if (typeof next.savePath === 'string') torrentParams.save_path = next.savePath
+      if (typeof next.assignedCategory === 'string') torrentParams.category = next.assignedCategory
       if (Array.isArray(patch?.tags)) {
-        // Tags live in torrentParams and also drive the Sonarr rename hook.
-        const torrentParams = { ...(next.torrentParams ?? {}) }
+        // Tags drive the Sonarr rename hook.
         torrentParams.tags = patch.tags.filter(tag => typeof tag === 'string' && tag.trim() !== '').map(tag => tag.trim())
-        if (typeof next.savePath === 'string' && next.savePath !== '') torrentParams.save_path = next.savePath
-        if (typeof next.assignedCategory === 'string' && next.assignedCategory !== '') torrentParams.category = next.assignedCategory
-        next.torrentParams = torrentParams
       }
+      next.torrentParams = torrentParams
       // One show, one subscription: a new rule may not duplicate an existing one.
       if (isNew) {
         const nameKey = showKey(trimmed)
@@ -1371,6 +1440,22 @@ export function apply(ctx, config = {}) {
     } catch {
       return []
     }
+  }
+
+  /** The qBittorrent category Sonarr watches for imports (its TV category). */
+  async function sonarrTvCategory() {
+    if (!sonarr.configured) return ''
+    try {
+      const clients = await sonarr.downloadClients()
+      const list = Array.isArray(clients) ? clients : []
+      const client = list.find(entry => entry?.enable !== false && /qbittorrent/i.test(String(entry?.implementation ?? '')))
+        ?? list.find(entry => entry?.enable !== false)
+      const field = Array.isArray(client?.fields) ? client.fields.find(entry => entry?.name === 'tvCategory') : undefined
+      if (typeof field?.value === 'string' && field.value.trim() !== '') return field.value.trim()
+    } catch {
+      // Fall through to the conventional category.
+    }
+    return 'sonarr'
   }
 
   /**
@@ -1715,63 +1800,68 @@ export function apply(ctx, config = {}) {
 
     const feeds = await connector.feeds()
     const matchedFeeds = []
-    const matchedNames = new Set()
     for (const feed of feeds) {
-      const hits = []
-      for (const article of feed.articles) {
-        const name = matchAnimeNameInTitle(article.title, names)
-        if (name !== null) {
-          hits.push(article)
-          matchedNames.add(name)
-        }
-      }
+      const hits = feed.articles.filter(article => matchAnimeNameInTitle(article.title, names) !== null)
       if (hits.length > 0) matchedFeeds.push({ feed, hits })
     }
     if (matchedFeeds.length === 0) {
       throw new QbError('qb/no-match', `no subscribed feed has an article matching "${anime.titleZh}"`, undefined, { query: anime.titleZh })
     }
+    const chosen = rankFeedCandidates(matchedFeeds)[0]
+    const chosenHits = chosen.hits
+    const matchedNames = new Set()
+    for (const article of chosenHits) {
+      const name = matchAnimeNameInTitle(article.title, names)
+      if (name !== null) matchedNames.add(name)
+    }
 
     let createdName = anime.titleZh.trim()
     if (rules[createdName] !== undefined) createdName = `${createdName} (${anime.season})`
     if (rules[createdName] !== undefined) createdName = `${createdName} ${anime.animeId}`
-    const matchedHits = matchedFeeds.flatMap(entry => entry.hits)
-    // qBittorrent treats a space as "all tokens present" and `|` as OR, so drop
-    // punctuation and keep every word as its own token.
+    const titles = chosenHits.map(article => article.title)
+    const releaseTitles = titles.filter(title => episodeNumberFromTitle(title) !== undefined)
+    const groupTitles = releaseTitles.length > 0 ? releaseTitles : titles
+    const resolution = favouriteResolution(groupTitles)
+    const language = favouriteLanguageGroup(groupTitles)
+    // qBittorrent treats a space as "all tokens present" and `|` as OR; keep
+    // each matched name variant, narrowed to the chosen source's usual quality
+    // and language group so one episode is not downloaded several times.
     const matchedVariantOrder = names.filter(name => matchedNames.has(name))
     const groups = [...new Set(matchedVariantOrder
       .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
-      .filter(name => name !== ''))]
+      .filter(name => name !== '')
+      .map(name => composeContain(name, resolution, language)))]
     const mustContain = groups.join('|')
-    const markers = BATCH_MARKERS.filter(marker => matchedHits.some(article => foldText(article.title).includes(foldText(marker))))
+    const markers = BATCH_MARKERS.filter(marker => chosenHits.some(article => foldText(article.title).includes(foldText(marker))))
     const ruleList = Object.values(rules ?? {})
     const patch = {
       mustContain,
       mustNotContain: markers.join('|'),
       useRegex: false,
-      affectedFeeds: matchedFeeds.map(entry => entry.feed.url),
+      affectedFeeds: [chosen.feed.url],
       savePath: mostCommonValue(ruleList.map(rule => rule?.savePath)) ?? '/Downloads',
-      assignedCategory: mostCommonValue(ruleList.map(rule => rule?.assignedCategory)) ?? '',
+      assignedCategory: sonarr.configured
+        ? ((await sonarrTvCategory()) || 'sonarr')
+        : (mostCommonValue(ruleList.map(rule => rule?.assignedCategory)) ?? ''),
     }
     if (series !== null) patch.tags = [series.title]
     await connector.saveRule(createdName, patch, true)
     const rows = []
-    for (const { feed, hits } of matchedFeeds) {
-      for (const article of hits) {
-        const magnet = typeof article.magnet === 'string' ? article.magnet : ''
-        rows.push({
-          linkHash: linkHash(`${createdName}|${article.link || magnet || article.title}`, magnet, article.title),
-          animeId: anime.animeId,
-          ruleName: createdName,
-          feedPath: feed.path,
-          feedUrl: feed.url,
-          title: article.title,
-          link: article.link ?? '',
-          magnet,
-          infoHash: infoHashOf(magnet),
-          episode: episodeOf(article.title) ?? null,
-          publishedAt: article.time,
-        })
-      }
+    for (const article of chosenHits) {
+      const magnet = typeof article.magnet === 'string' ? article.magnet : ''
+      rows.push({
+        linkHash: linkHash(`${createdName}|${article.link || magnet || article.title}`, magnet, article.title),
+        animeId: anime.animeId,
+        ruleName: createdName,
+        feedPath: chosen.feed.path,
+        feedUrl: chosen.feed.url,
+        title: article.title,
+        link: article.link ?? '',
+        magnet,
+        infoHash: infoHashOf(magnet),
+        episode: episodeOf(article.title) ?? null,
+        publishedAt: article.time,
+      })
     }
     await store.upsertLinks(rows)
     await store.saveSubscription(anime.animeId, createdName)
@@ -1782,7 +1872,8 @@ export function apply(ctx, config = {}) {
       tagsUpdated: false,
       sonarr: series?.title ?? '',
       warning: series === null ? 'sonarr/not-found' : '',
-      feeds: matchedFeeds.length,
+      source: chosen.feed.path,
+      feeds: 1,
       links: rows.length,
     }
   }

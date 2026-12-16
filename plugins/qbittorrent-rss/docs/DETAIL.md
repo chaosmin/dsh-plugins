@@ -34,14 +34,15 @@ subscribed feed and fills the rest of the form:
 1. It fetches every subscribed feed's XML directly (a minute's cache); a feed that
    cannot be fetched falls back to qBittorrent's cached articles when it has them.
 2. A title matches when it contains the typed name, or every word of it.
-3. Feeds that stopped carrying the show fall outside a 7-day window behind the
-   newest release; among the rest it picks the feed whose newest matching article
-   is **earliest**, i.e. the team that had the current episode out first.
+3. Feeds are ranked by the latest episode they carry (the most complete), then
+   by how many episodes they cover, then by the earliest release of that latest
+   episode (the team that had it out first). One feed wins; the rule watches only
+   that source.
 4. `mustContain` becomes the show name as that feed writes it (taken from the
    title, so a partial query does not become an over-broad filter) plus the
-   resolution and the bracketed language group most of that feed's releases
-   share. qBittorrent matches every space-separated token independently, so the
-   order is only for reading.
+   resolution and the bracketed language group most of that feed's episode
+   releases share. qBittorrent matches every space-separated token independently,
+   so the order is only for reading.
 5. `mustNotContain` becomes the batch markers (合集, Fin, 全集, 全话, Batch) that
    actually appear among the matched titles, and stays empty when none do.
 
@@ -88,12 +89,17 @@ read, and **同步新番** forces it.
 **创建RSS订阅** matches the anime's names (season/cour suffixes stripped) against
 every subscribed feed's current articles, then:
 
-- creates one rule watching every feed with a match;
-- sets `mustContain` to the matched title variants joined by `|` (qBittorrent's OR)
-  and `mustNotContain` to batch markers found in the matches;
-- takes save path and category from the most common values already in use;
+- ranks those feeds by latest episode, episode coverage, and earliest release of
+  the latest episode, and picks one source;
+- creates one rule watching only that feed;
+- sets `mustContain` to the matched title variants (OR) narrowed by the chosen
+  source's usual resolution and language group, and `mustNotContain` to batch
+  markers found in its matches;
+- takes save path from the most common value in use and, when Sonarr is
+  configured, the category from Sonarr's qBittorrent download client (usually
+  `sonarr`);
 - adds the Sonarr series title as the rule tag when Sonarr is configured;
-- archives every matched article link in `anime_links`.
+- archives the chosen source's matching article links in `anime_links`.
 
 If a rule already exists for the anime (stored subscription, Sonarr tag, or the
 same show key), it is adopted instead of creating a second rule, and its tag is
