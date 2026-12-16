@@ -40,9 +40,10 @@ subscribed feed and fills the rest of the form:
    that source.
 4. `mustContain` becomes the show name as that feed writes it (taken from the
    title, so a partial query does not become an over-broad filter) plus the
-   resolution and the bracketed language group most of that feed's episode
-   releases share. qBittorrent matches every space-separated token independently,
-   so the order is only for reading.
+   resolution and the bracketed language group. Simplified releases are chosen
+   first, dual-sub (simplified+traditional) next, and traditional only when no
+   simplified release of the show exists. qBittorrent matches every space-separated
+   token independently, so the order is only for reading.
 5. `mustNotContain` becomes the batch markers (合集, Fin, 全集, 全话, Batch) that
    actually appear among the matched titles, and stays empty when none do.
 
@@ -96,12 +97,15 @@ every subscribed feed's current articles, then:
 - ranks the remaining feeds by latest episode, episode coverage, and earliest
   release of the latest episode, and picks one source;
 - creates one rule watching only that feed;
-- if Sonarr already imported some episodes of the current season, excludes those
-  exact matching feed titles (in regex mode) so qBittorrent only adds the missing
-  episodes; the release-group priority still applies at the same time;
+- if Sonarr already imported episodes of any season (including long-running
+  absolute numbering such as a second season whose releases start at 15),
+  excludes those exact matching feed titles (in regex mode) so qBittorrent only
+  adds the missing episodes; the release-group priority still applies at the
+  same time;
 - sets `mustContain` to the matched title variants (OR) narrowed by the chosen
-  source's usual resolution and language group, and `mustNotContain` to batch
-  markers found in its matches;
+  source's usual resolution and preferred language group (simplified first,
+  dual-sub next, traditional last), and `mustNotContain` to batch markers found
+  in its matches;
 - takes save path from the most common value in use and, when Sonarr is
   configured, the category from Sonarr's qBittorrent download client (usually
   `sonarr`);

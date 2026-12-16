@@ -202,6 +202,97 @@ function episodeNumberFromTitle(title) {
   return match === null ? undefined : Number(match[1])
 }
 
+/** Nearest Sonarr season to a feed article, by publication and air dates. */
+function nearestSonarrSeason(time, episodes) {
+  if (!Number.isFinite(time)) return null
+  let best = null
+  let bestDistance = Infinity
+  for (const episode of episodes) {
+    if ((episode.seasonNumber ?? 0) <= 0) continue
+    const air = Date.parse(String(episode.airDateUtc ?? ''))
+    if (!Number.isFinite(air)) continue
+    const distance = Math.abs(air - time)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = episode.seasonNumber
+    }
+  }
+  return bestDistance <= 45 * 24 * 60 * 60 * 1000 ? best : null
+}
+
+/**
+ * Release titles whose episode Sonarr already imported. Handles both
+ * season-relative numbering and long-running absolute numbering (where a
+ * second season's first release is `15` while Sonarr calls it S02E01).
+ */
+function importedHitTitles(hits, episodes) {
+  const regular = (Array.isArray(episodes) ? episodes : []).filter(episode => (episode.seasonNumber ?? 0) > 0)
+  const bySeason = new Map()
+  for (const episode of regular) {
+    const list = bySeason.get(episode.seasonNumber) ?? []
+    list.push(episode)
+    bySeason.set(episode.seasonNumber, list)
+  }
+  const assignments = []
+  for (const hit of hits) {
+    const label = episodeOf(hit.title)
+    if (label === undefined) continue
+    const explicit = /^S(\d+)E(\d+)$/.exec(label)
+    if (explicit !== null) {
+      assignments.push({
+        hit,
+        seasonNumber: Number(explicit[1]),
+        episodeNumber: Number(explicit[2]),
+      })
+      continue
+    }
+    if (!/^\d+$/.test(label)) continue
+    const seasonNumber = nearestSonarrSeason(hit.time, regular)
+    if (seasonNumber === null) continue
+    assignments.push({ hit, seasonNumber, numeric: Number(label) })
+  }
+
+  // Per season, decide whether release numbers are season-relative (offset 0)
+  // or absolute (offset = earlier seasons' episode count).
+  const offsets = new Map()
+  const numericBySeason = new Map()
+  for (const assignment of assignments) {
+    if (assignment.numeric === undefined) continue
+    const list = numericBySeason.get(assignment.seasonNumber) ?? []
+    list.push(assignment)
+    numericBySeason.set(assignment.seasonNumber, list)
+  }
+  for (const [seasonNumber, list] of numericBySeason) {
+    const seasonEpisodes = bySeason.get(seasonNumber) ?? []
+    const numbers = new Set(seasonEpisodes.map(episode => episode.episodeNumber))
+    if (numbers.size === 0) continue
+    const minEpisode = Math.min(...numbers)
+    const minLabel = Math.min(...list.map(assignment => assignment.numeric))
+    const cumulative = regular.filter(episode => episode.seasonNumber < seasonNumber).length
+    const candidates = [...new Set([0, cumulative, Math.max(0, minLabel - minEpisode)])]
+    let bestOffset = 0
+    let bestScore = -1
+    for (const offset of candidates) {
+      const score = list.filter(assignment => numbers.has(assignment.numeric - offset)).length
+      if (score > bestScore) {
+        bestScore = score
+        bestOffset = offset
+      }
+    }
+    offsets.set(seasonNumber, bestOffset)
+  }
+
+  const excluded = new Set()
+  for (const assignment of assignments) {
+    const episodeNumber = assignment.episodeNumber
+      ?? (assignment.numeric - (offsets.get(assignment.seasonNumber) ?? 0))
+    const episode = regular.find(entry => entry.seasonNumber === assignment.seasonNumber
+      && entry.episodeNumber === episodeNumber)
+    if (episode?.hasFile === true) excluded.add(assignment.hit.title)
+  }
+  return excluded
+}
+
 /** Descending episode order, used for downloads added in the same second. */
 function compareEpisodeDesc(left, right) {
   const key = (label) => {
@@ -345,22 +436,54 @@ function favouriteResolution(titles) {
   return favourite(counts, titles.length)
 }
 
+/** Language/subtitle bracket expressions in one release title. */
+function languageExpressions(title) {
+  const results = []
+  const text = String(title ?? '')
+  const pattern = /\[([^\]]{1,24})\]|【([^】]{1,24})】/g
+  for (const match of text.matchAll(pattern)) {
+    if (match.index === 0) continue // release group / channel prefix
+    const inner = (match[1] ?? match[2] ?? '').trim()
+    if (inner === '' || inner.includes('/')) continue
+    if (/2160p|1080p|720p|480p|4k|hevc|avc|x26[45]|aac|flac|web|bdrip|bluray|mp4|mkv/i.test(inner)) continue
+    if (!/简|繁|chs|cht|簡/i.test(inner)) continue
+    results.push(inner)
+  }
+  return [...new Set(results)]
+}
+
+/** simplified, dual (simplified+traditional), or traditional language tag. */
+function languageKind(text) {
+  const lower = String(text ?? '').normalize('NFKC').toLowerCase()
+  const simplified = lower.includes('chs') || lower.includes('简') || lower.includes('簡')
+  const traditional = lower.includes('cht') || lower.includes('繁')
+  if (simplified && traditional) return 'dual'
+  if (simplified) return 'simplified'
+  if (traditional) return 'traditional'
+  return ''
+}
+
 /**
- * The bracketed language/subtitle group most of these titles share, such as
- * `简日双语` or `简繁内封字幕`. Codec and container groups are ignored.
+ * Language tags to filter for: simplified first, dual-sub next, traditional
+ * only when no simplified release of this show exists.
  */
-function favouriteLanguageGroup(titles) {
-  const counts = new Map()
+function preferredLanguageGroups(titles) {
+  const byKind = { simplified: new Map(), dual: new Map(), traditional: new Map() }
   for (const title of titles) {
-    for (const group of title.match(/\[[^\]]{1,16}\]/g) ?? []) {
-      const text = group.slice(1, -1).trim()
-      if (text === '') continue
-      if (!/[\u4e00-\u9fff]|chs|cht/i.test(text)) continue
-      if (/2160p|1080p|720p|480p|4k|hevc|avc|x26[45]|aac|flac|web|bdrip|bluray|mp4|mkv/i.test(text)) continue
-      counts.set(text, (counts.get(text) ?? 0) + 1)
+    for (const expression of languageExpressions(title)) {
+      const kind = languageKind(expression)
+      if (kind === '') continue
+      const counts = byKind[kind]
+      counts.set(expression, (counts.get(expression) ?? 0) + 1)
     }
   }
-  return favourite(counts, titles.length)
+  for (const kind of ['simplified', 'dual', 'traditional']) {
+    const counts = byKind[kind]
+    if (counts.size === 0) continue
+    return [...counts.keys()].sort((left, right) =>
+      (counts.get(right) - counts.get(left)) || left.localeCompare(right))
+  }
+  return []
 }
 
 /**
@@ -1250,10 +1373,15 @@ function createConnector(options) {
       // as translator recruitment cannot erase the majority.
       const releaseTitles = titles.filter(title => episodeNumberFromTitle(title) !== undefined)
       const groupTitles = releaseTitles.length > 0 ? releaseTitles : titles
+      const resolution = favouriteResolution(groupTitles)
+      const languages = preferredLanguageGroups(groupTitles)
+      const containAlternatives = languages.length === 0
+        ? [composeContain(showName, resolution)]
+        : languages.map(language => composeContain(showName, resolution, language))
       return {
         query: text,
         name: showName || text,
-        mustContain: composeContain(showName, favouriteResolution(groupTitles), favouriteLanguageGroup(groupTitles)),
+        mustContain: [...new Set(containAlternatives)].join('|'),
         mustNotContain: batchMarkers([chosen]),
         feedPath: chosen.path,
         feedUrl: chosen.url,
@@ -1972,35 +2100,23 @@ export function apply(ctx, config = {}) {
     const releaseTitles = titles.filter(title => episodeNumberFromTitle(title) !== undefined)
     const groupTitles = releaseTitles.length > 0 ? releaseTitles : titles
     const resolution = favouriteResolution(groupTitles)
-    const language = favouriteLanguageGroup(groupTitles)
+    const languages = preferredLanguageGroups(groupTitles)
     // qBittorrent treats a space as "all tokens present" and `|` as OR; keep
     // each matched name variant, narrowed to the chosen source's usual quality
-    // and language group so one episode is not downloaded several times.
+    // and preferred language group so one episode is not downloaded several times.
     const matchedVariantOrder = names.filter(name => matchedNames.has(name))
     const groups = [...new Set(matchedVariantOrder
       .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
       .filter(name => name !== '')
-      .map(name => composeContain(name, resolution, language)))]
+      .flatMap(name => languages.length === 0
+        ? [composeContain(name, resolution)]
+        : languages.map(language => composeContain(name, resolution, language))))]
     const markers = BATCH_MARKERS.filter(marker => chosenHits.some(article => foldText(article.title).includes(foldText(marker))))
-    const currentSeasonStart = (() => {
-      const parsed = Date.parse(String(anime.startDate ?? ''))
-      if (Number.isFinite(parsed)) return parsed - 24 * 60 * 60 * 1000
-      const year = Number(String(anime.season ?? '').slice(0, 4))
-      const month = Number(String(anime.season ?? '').slice(4, 6))
-      return Number.isFinite(year) && Number.isFinite(month)
-        ? Date.UTC(year, month - 1, 1) - 7 * 24 * 60 * 60 * 1000
-        : NaN
-    })()
-    const currentEpisodes = Number.isFinite(currentSeasonStart)
-      ? seriesEpisodes.filter(episode => (episode.seasonNumber ?? 0) > 0
-        && typeof episode.airDateUtc === 'string'
-        && Date.parse(episode.airDateUtc) >= currentSeasonStart)
-      : []
-    const excludedHits = chosenHits.filter((article) => {
-      const label = episodeOf(article.title)
-      const episode = findSonarrEpisode(label, currentEpisodes)
-      return episode?.hasFile === true
-    })
+    // Exclude every release whose Sonarr episode already has a file, across
+    // prior and current seasons. This also handles long-running absolute
+    // episode numbers such as a second season starting at release 15.
+    const excludedTitles = importedHitTitles(chosenHits, seriesEpisodes)
+    const excludedHits = chosenHits.filter(article => excludedTitles.has(article.title))
     // When the chosen source has episodes Sonarr already imported, qBittorrent's
     // token filters cannot express "except these titles". Regex mode can: keep
     // the same token groups and reject the already-imported episode titles.
