@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "qBittorrent RSS",
+    "description": "List, add, refresh, and remove qBittorrent RSS feeds, and manage the auto-download rules that turn them into downloads, from a left-sidebar page.",
+    "detail": "docs/DETAIL.md"
+  }
+}

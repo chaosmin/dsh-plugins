@@ -1,0 +1,6 @@
+- insert:
+    - id: qbittorrent-rss
+      name: '@local/qbittorrent-rss'
+      config:
+        baseUrl: 'http://localhost:8080'
+        requestTimeoutMs: 12000

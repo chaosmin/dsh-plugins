@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="qBittorrent RSS">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#3b6ff5"/>
+  <circle cx="43" cy="87" r="7.5" fill="#ffffff"/>
+  <path d="M43 66a20.5 20.5 0 0 1 20.5 20.5" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <path d="M43 45a41.5 41.5 0 0 1 41.5 41.5" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+</svg>

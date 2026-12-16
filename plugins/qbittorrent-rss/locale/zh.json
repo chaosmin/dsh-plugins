@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "qBittorrent RSS 订阅",
+    "description": "在左侧栏页面中查看、添加、刷新、删除 qBittorrent 的 RSS 订阅源，并管理把订阅变成下载的自动下载规则。",
+    "detail": "docs/DETAIL.md"
+  }
+}
