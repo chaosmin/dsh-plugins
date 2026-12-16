@@ -98,14 +98,14 @@ window.__ModuleLoader__.load({
       'action.redownload': '重新下载',
       'redownload.title': '重新下载剧集',
       'redownload.loading': '正在读取订阅源…',
-      'redownload.empty': '订阅源里已经没有这部剧的可下载文章了（qBittorrent 只保留每个源最近若干条）。',
+      'redownload.empty': '订阅源和插件存档里都没有这部剧的可下载链接了。',
       'redownload.present': '已有',
       'redownload.missing': '缺失',
       'redownload.noMagnet': '无链接',
       'redownload.replace': '先删除已有的种子和文件（不可恢复），再重新下载',
       'redownload.confirm': '重新下载 {count} 集',
       'redownload.result': '已加入 {added} 集，跳过 {skipped} 集',
-      'redownload.hint': '只列出订阅源里还保留的文章；已存在的集要勾选“先删除”才会重新下载。',
+      'redownload.hint': '列出订阅源当前文章和插件存档的历史链接；已存在的集要勾选“先删除”才会重新下载。下载会带上规则的 Sonarr tag，完成后自动导入 Sonarr。',
       'error.no-episodes': '这条规则在订阅源里没有可下载的剧集。',
       'rules.hiddenCount': '已停用 {count} 条',
       'rules.allHidden': '{count} 条规则都已停用，已按「隐藏已停用」隐藏。',
@@ -165,6 +165,39 @@ window.__ModuleLoader__.load({
       'anime.air': '播出：{time}',
       'anime.sonarr': 'Sonarr 已匹配',
       'anime.noSonarr': 'Sonarr 未找到',
+      'anime.sonarrCount': 'Sonarr 已导入 {files}/{aired} 集',
+      'anime.detail': '详情',
+      'anime.back': '返回新番表',
+      'anime.doubleClick': '双击查看 Sonarr、下载和 RSS 详情',
+      'anime.detailLoading': '正在读取详情…',
+      'anime.detailSonarr': 'Sonarr 情况',
+      'anime.detailSonarrNotConfigured': '还没有配置 Sonarr（环境变量 QBT_RSS_SONARR_URL / QBT_RSS_SONARR_API_KEY）。',
+      'anime.detailSonarrUnmatched': 'Sonarr 里还没有这部剧；创建 RSS 订阅时会尝试按标题查询并自动添加。',
+      'anime.detailSeriesPath': '路径：{path}',
+      'anime.detailSonarrStats': '已导入 {files} / {aired} 集（共 {total} 集）',
+      'anime.detailEpisodesEmpty': 'Sonarr 里还没有剧集数据。',
+      'anime.episodeHasFile': '已导入',
+      'anime.episodeMissing': '缺失',
+      'anime.episodeUnaired': '未播出',
+      'anime.episodeUnmonitored': '未监控',
+      'anime.episodeAirs': '播出：{time}',
+      'anime.detailRss': 'RSS 订阅情况',
+      'anime.detailRssNone': '还没有 RSS 订阅。创建后会拉取所有匹配源的全部链接并归档。',
+      'anime.detailRssFeeds': '监视源：{feeds}',
+      'anime.detailRssFilters': '包含：{must} ／ 排除：{mustNot}',
+      'anime.detailRssTags': '规则标签：{tags}',
+      'anime.detailRssArchive': '存档：{links} 条可用链接，qBittorrent 中 {present} 集',
+      'anime.detailRedownloadHint': '重新下载会带上规则的 Sonarr tag，下载完成后由现有重命名钩子自动导入 Sonarr。',
+      'anime.detailDownloads': 'qBittorrent 下载情况',
+      'anime.detailDownloadsNone': 'qBittorrent 里没有这部剧的种子或历史记录。',
+      'anime.detailDownloadsCount': 'qBittorrent 中 {live} 个，历史记录共 {total} 个',
+      'anime.detailDownloadLive': 'qB 中',
+      'anime.detailDownloadHistory': '历史记录',
+      'anime.detailDownloadImported': 'Sonarr 已导入',
+      'anime.detailDownloadNotImported': 'Sonarr 未导入',
+      'anime.detailDownloadState': '状态：{state}',
+      'anime.detailDownloadProgress': '进度：{percent}%',
+      'anime.detailDownloadSavePath': '保存到：{path}',
       'toast.animeSubscribed': '已创建 RSS 订阅「{rule}」',
       'toast.animeSubscribedNoSonarr': '已创建 RSS 订阅「{rule}」，但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
       'error.dbNotConfigured': '还没有配置 MySQL 连接（环境变量 QBT_RSS_MYSQL_URL）',
@@ -248,14 +281,14 @@ window.__ModuleLoader__.load({
       'action.redownload': 'Re-download',
       'redownload.title': 'Re-download episodes',
       'redownload.loading': 'Reading the feeds…',
-      'redownload.empty': 'The feeds no longer list this show (qBittorrent keeps only the latest articles of each feed).',
+      'redownload.empty': 'Neither the feeds nor the plugin archive has a downloadable link for this show.',
       'redownload.present': 'Have it',
       'redownload.missing': 'Missing',
       'redownload.noMagnet': 'No link',
       'redownload.replace': 'Delete the held torrent and its files first (irreversible), then download again',
       'redownload.confirm': 'Re-download {count}',
       'redownload.result': 'Added {added}, skipped {skipped}',
-      'redownload.hint': 'Only articles the feeds still keep are listed; a held episode is re-downloaded only with “delete first”.',
+      'redownload.hint': 'Listed here are the current feed articles and links kept by the plugin archive. A held episode is re-downloaded only with “delete first”. The rule’s Sonarr tag is attached, so the download is imported into Sonarr after completion.',
       'error.no-episodes': 'This rule has no downloadable episode in the feeds.',
       'rules.hiddenCount': '{count} disabled',
       'rules.allHidden': 'All {count} rules are disabled and hidden by “Hide disabled”.',
@@ -315,6 +348,39 @@ window.__ModuleLoader__.load({
       'anime.air': 'Airs: {time}',
       'anime.sonarr': 'Matched in Sonarr',
       'anime.noSonarr': 'Not in Sonarr',
+      'anime.sonarrCount': 'Sonarr {files}/{aired} episodes imported',
+      'anime.detail': 'Details',
+      'anime.back': 'Back to season',
+      'anime.doubleClick': 'Double-click for Sonarr, downloads and RSS details',
+      'anime.detailLoading': 'Reading details…',
+      'anime.detailSonarr': 'Sonarr',
+      'anime.detailSonarrNotConfigured': 'Sonarr is not configured (QBT_RSS_SONARR_URL / QBT_RSS_SONARR_API_KEY).',
+      'anime.detailSonarrUnmatched': 'Sonarr does not have this series yet; creating the RSS subscription will try a title lookup and add it.',
+      'anime.detailSeriesPath': 'Path: {path}',
+      'anime.detailSonarrStats': 'Imported {files} / {aired} episodes ({total} total)',
+      'anime.detailEpisodesEmpty': 'Sonarr has no episode data yet.',
+      'anime.episodeHasFile': 'Imported',
+      'anime.episodeMissing': 'Missing',
+      'anime.episodeUnaired': 'Unaired',
+      'anime.episodeUnmonitored': 'Unmonitored',
+      'anime.episodeAirs': 'Airs: {time}',
+      'anime.detailRss': 'RSS subscription',
+      'anime.detailRssNone': 'No RSS subscription yet. Creating one pulls every matching link from every feed and archives it.',
+      'anime.detailRssFeeds': 'Watches: {feeds}',
+      'anime.detailRssFilters': 'Must contain: {must} / Must not contain: {mustNot}',
+      'anime.detailRssTags': 'Rule tags: {tags}',
+      'anime.detailRssArchive': 'Archive: {links} usable links, {present} episodes in qBittorrent',
+      'anime.detailRedownloadHint': 'Re-downloads carry the rule’s Sonarr tag, so the existing rename hook imports them into Sonarr after completion.',
+      'anime.detailDownloads': 'qBittorrent downloads',
+      'anime.detailDownloadsNone': 'qBittorrent has no torrents or history for this show.',
+      'anime.detailDownloadsCount': '{live} live in qBittorrent, {total} in history',
+      'anime.detailDownloadLive': 'Live',
+      'anime.detailDownloadHistory': 'History',
+      'anime.detailDownloadImported': 'In Sonarr',
+      'anime.detailDownloadNotImported': 'Not in Sonarr',
+      'anime.detailDownloadState': 'State: {state}',
+      'anime.detailDownloadProgress': 'Progress: {percent}%',
+      'anime.detailDownloadSavePath': 'Saved to: {path}',
       'toast.animeSubscribed': 'Created RSS subscription “{rule}”',
       'toast.animeSubscribedNoSonarr': 'Created RSS subscription “{rule}”, but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
       'error.dbNotConfigured': 'MySQL is not configured yet (environment variable QBT_RSS_MYSQL_URL)',
@@ -447,6 +513,32 @@ window.__ModuleLoader__.load({
 .qb-anime-action{flex:none;display:flex;align-items:center;padding-top:2px}
 .qb-anime-rule{font-size:12px;color:var(--dsw-alias-state-success-primary)}
 .qb-badge-ok{color:var(--dsw-alias-state-success-primary)}
+.qb-anime-row{cursor:default}
+.qb-anime-action{gap:6px}
+.qb-anime-detail{display:flex;flex-direction:column;gap:14px}
+.qb-anime-detail-head{display:flex;align-items:flex-start;gap:14px}
+.qb-anime-detail-poster{width:92px;height:130px}
+.qb-anime-detail-head .qb-anime-main{gap:5px}
+.qb-anime-detail-title{font-size:16px;font-weight:600;line-height:22px}
+.qb-section{border:0.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);padding:12px 14px}
+.qb-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.qb-section-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.qb-section-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.qb-episode-list{display:flex;flex-direction:column;margin-top:6px}
+.qb-episode-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:0.5px solid var(--dsw-alias-border-l1);min-width:0}
+.qb-episode-row:first-child{border-top:0}
+.qb-episode-label{flex:none;min-width:56px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.qb-episode-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-primary)}
+.qb-episode-inline{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+.qb-download-list{display:flex;flex-direction:column;margin-top:4px}
+.qb-download-row{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:0.5px solid var(--dsw-alias-border-l1);min-width:0}
+.qb-download-row:first-child{border-top:0}
+.qb-download-head{display:flex;align-items:center;gap:8px;min-width:0}
+.qb-download-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-primary)}
+.qb-progress{height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden;margin-top:2px}
+.qb-progress > span{display:block;height:100%;background:var(--dsw-alias-brand-primary)}
+.qb-kv{font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);word-break:break-word}
+.qb-anime-detail-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .qb-switch{position:relative;flex:none;width:34px;height:20px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background .15s}
 .qb-switch::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-switch-thumb,#fff);transition:transform .15s}
 .qb-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary)}
@@ -1356,7 +1448,22 @@ window.__ModuleLoader__.load({
       function AnimeRow(props) {
         const { item, t: translate } = props
         const genres = Array.isArray(item.genres) ? item.genres : []
-        return h('div', { className: 'qb-anime-row', role: 'listitem' },
+        const sonarrStats = item.sonarrStatistics
+        const sonarrText = sonarrStats === null || sonarrStats === undefined
+          ? translate('anime.sonarr')
+          : translate('anime.sonarrCount', {
+            files: sonarrStats.episodeFileCount ?? 0,
+            aired: sonarrStats.episodeCount ?? 0,
+          })
+        return h('div', {
+          className: 'qb-anime-row',
+          role: 'listitem',
+          title: translate('anime.doubleClick'),
+          onDoubleClick: (event) => {
+            if (typeof event?.target?.closest === 'function' && event.target.closest('button, a')) return
+            props.onOpen()
+          },
+        },
           h('div', { className: 'qb-anime-poster' },
             typeof item.imageUrl === 'string' && item.imageUrl !== ''
               ? h('img', { src: item.imageUrl, alt: '', loading: 'lazy' })
@@ -1376,7 +1483,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'qb-anime-meta' },
               h('span', null, translate('anime.air', { time: formatAnimeAir(item) })),
               item.sonarrTitle !== ''
-                ? h('span', { title: item.sonarrTitle }, translate('anime.sonarr'))
+                ? h('span', { title: item.sonarrTitle }, sonarrText)
                 : h('span', null, translate('anime.noSonarr'))),
             genres.length > 0
               ? h('div', { className: 'qb-anime-genres' },
@@ -1389,7 +1496,226 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'qb-btn', 'data-variant': 'primary',
                 disabled: props.busy || props.disabled,
                 onClick: props.onSubscribe,
-              }, props.busy ? translate('anime.subscribing') : translate('anime.subscribe'))))
+              }, props.busy ? translate('anime.subscribing') : translate('anime.subscribe')),
+            h('button', {
+              type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
+              onClick: props.onOpen,
+            }, translate('anime.detail'))))
+      }
+
+      /** Detail view for one anime: Sonarr episodes, qBittorrent downloads and RSS rule. */
+      function AnimeDetail(props) {
+        const { t: translate, animeId, revision } = props
+        const [detail, setDetail] = useState(null)
+        const [loading, setLoading] = useState(true)
+        const [error, setError] = useState(null)
+        const [busy, setBusy] = useState(false)
+
+        const load = async () => {
+          setLoading(true)
+          setError(null)
+          const res = await postAction({ action: 'animeDetail', animeId })
+          setLoading(false)
+          if (res.ok !== true) {
+            setError(res)
+            return
+          }
+          setDetail(res.detail)
+        }
+
+        useEffect(() => { void load() }, [animeId, revision])
+
+        const subscribe = async () => {
+          if (busy || detail === null) return
+          setBusy(true)
+          const outcome = await props.onSubscribe(detail.anime)
+          setBusy(false)
+          if (outcome.ok !== true) {
+            setError(outcome)
+            return
+          }
+          await load()
+        }
+
+        const back = h('button', { type: 'button', className: 'qb-btn', onClick: props.onBack }, translate('anime.back'))
+        const refresh = h('button', {
+          type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
+          onClick: () => { void load() },
+        }, translate('action.refresh'))
+
+        if (detail === null) {
+          return h('div', { className: 'qb-anime-detail' },
+            h('div', { className: 'qb-anime-detail-top' }, back, refresh),
+            error !== null
+              ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
+                h('span', { className: 'qb-notice-text' }, describeError(error)))
+              : h('div', { className: 'qb-empty' }, translate('anime.detailLoading')))
+        }
+
+        const anime = detail.anime
+        const sonarr = detail.sonarr
+        const rss = detail.rss
+        const rule = rss.rule
+        const inventory = rss.inventory?.episodes ?? []
+        const availableLinks = inventory.filter(episode => typeof episode.magnet === 'string' && episode.magnet !== '').length
+        const presentEpisodes = inventory.filter(episode => episode.present === true).length
+        const episodes = sonarr.episodes ?? []
+        const stats = sonarr.series?.statistics ?? null
+        const sonarrStatsText = stats === null
+          ? ''
+          : translate('anime.detailSonarrStats', {
+            files: stats.episodeFileCount ?? 0,
+            aired: stats.episodeCount ?? 0,
+            total: stats.totalEpisodeCount ?? stats.episodeCount ?? 0,
+          })
+        const downloads = detail.qbittorrent?.downloads ?? []
+        const now = Date.now()
+
+        const top = h('div', { className: 'qb-anime-detail-top' },
+          back,
+          refresh,
+          rss.subscribed
+            ? h('button', {
+              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+              disabled: busy,
+              onClick: () => props.onOpenRedownload(rss.ruleName),
+            }, h(DownloadGlyph), translate('action.redownload'))
+            : h('button', {
+              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+              disabled: busy,
+              onClick: () => { void subscribe() },
+            }, busy ? translate('anime.subscribing') : translate('anime.subscribe')))
+
+        return h('div', { className: 'qb-anime-detail' },
+          top,
+          error !== null
+            ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
+              h('span', { className: 'qb-notice-text' }, describeError(error)))
+            : null,
+          h('div', { className: 'qb-anime-detail-head' },
+            h('div', { className: 'qb-anime-poster qb-anime-detail-poster' },
+              typeof anime.imageUrl === 'string' && anime.imageUrl !== ''
+                ? h('img', { src: anime.imageUrl, alt: '', loading: 'lazy' })
+                : h('span', { className: 'qb-anime-noimg' }, '?')),
+            h('div', { className: 'qb-anime-main' },
+              h('div', { className: 'qb-anime-title qb-anime-detail-title' },
+                h('a', { href: anime.siteUrl, target: '_blank', rel: 'noreferrer' }, anime.titleZh),
+                anime.kind === 'continue'
+                  ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
+                  : anime.kind === 'new' ? h('span', { className: 'qb-badge' }, translate('anime.new')) : null,
+                rss.subscribed ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed')) : null),
+              typeof anime.titleOriginal === 'string' && anime.titleOriginal !== ''
+                ? h('div', { className: 'qb-anime-sub' }, anime.titleOriginal)
+                : null,
+              h('div', { className: 'qb-anime-meta' },
+                h('span', null, translate('anime.air', { time: formatAnimeAir(anime) }))),
+              Array.isArray(anime.genres) && anime.genres.length > 0
+                ? h('div', { className: 'qb-anime-genres' },
+                  anime.genres.map(genre => h('span', { key: genre, className: 'qb-tag' }, genre)))
+                : null)),
+          h('div', { className: 'qb-section' },
+            h('div', { className: 'qb-section-head' },
+              h('span', { className: 'qb-section-title' }, translate('anime.detailSonarr')),
+              sonarrStatsText === '' ? null : h('span', { className: 'qb-hint' }, sonarrStatsText)),
+            !sonarr.configured
+              ? h('div', { className: 'qb-hint' }, translate('anime.detailSonarrNotConfigured'))
+              : !sonarr.matched
+                ? h('div', { className: 'qb-hint' }, translate('anime.detailSonarrUnmatched'))
+                : h('div', null,
+                  h('div', { className: 'qb-kv' },
+                    `${sonarr.series.title}${sonarr.series.year ? ` (${sonarr.series.year})` : ''}`),
+                  typeof sonarr.series.path === 'string' && sonarr.series.path !== ''
+                    ? h('div', { className: 'qb-kv' }, translate('anime.detailSeriesPath', { path: sonarr.series.path }))
+                    : null,
+                  episodes.length === 0
+                    ? h('div', { className: 'qb-hint' }, translate('anime.detailEpisodesEmpty'))
+                    : h('div', { className: 'qb-episode-list' },
+                      episodes.map((episode) => {
+                        const aired = episode.airDateUtc === null || Date.parse(episode.airDateUtc) <= now
+                        const status = episode.hasFile
+                          ? translate('anime.episodeHasFile')
+                          : !aired
+                            ? translate('anime.episodeUnaired')
+                            : episode.monitored === false
+                              ? translate('anime.episodeUnmonitored')
+                              : translate('anime.episodeMissing')
+                        const label = `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
+                        const quality = episode.file?.quality ?? ''
+                        return h('div', { key: `episode-${episode.id}`, className: 'qb-episode-row' },
+                          h('span', { className: 'qb-episode-label' }, label),
+                          h('span', {
+                            className: 'qb-episode-title',
+                            title: episode.file?.relativePath || episode.title,
+                          }, episode.title || '—'),
+                          h('span', { className: 'qb-episode-inline' },
+                            episode.airDateUtc ? formatTime(episode.airDateUtc).slice(0, 10) : ''),
+                          h('span', { className: `qb-badge${episode.hasFile ? ' qb-badge-ok' : ''}` },
+                            quality === '' ? status : `${status} · ${quality}`))
+                      })))),
+          h('div', { className: 'qb-section' },
+            h('div', { className: 'qb-section-head' },
+              h('span', { className: 'qb-section-title' }, translate('anime.detailRss')),
+              rss.subscribed ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed')) : null),
+            !rss.subscribed || rule === null
+              ? h('div', { className: 'qb-hint' }, translate('anime.detailRssNone'))
+              : h('div', null,
+                h('div', { className: 'qb-kv' },
+                  `${rule.name}${rule.enabled === false ? ` · ${translate('rules.disabled')}` : ''}`),
+                h('div', { className: 'qb-kv' },
+                  translate('anime.detailRssFeeds', {
+                    feeds: Array.isArray(rule.feedNames) && rule.feedNames.length > 0
+                      ? rule.feedNames.join('、')
+                      : (Array.isArray(rule.affectedFeeds) && rule.affectedFeeds.length > 0 ? rule.affectedFeeds.join('、') : '—'),
+                  })),
+                h('div', { className: 'qb-kv' },
+                  translate('anime.detailRssFilters', {
+                    must: rule.mustContain || '—',
+                    mustNot: rule.mustNotContain || '—',
+                  })),
+                Array.isArray(rule.tags) && rule.tags.length > 0
+                  ? h('div', { className: 'qb-kv' }, translate('anime.detailRssTags', { tags: rule.tags.join('、') }))
+                  : null,
+                h('div', { className: 'qb-kv' },
+                  translate('anime.detailRssArchive', { links: availableLinks, present: presentEpisodes })),
+                h('div', { className: 'qb-hint' }, translate('anime.detailRedownloadHint')))),
+          h('div', { className: 'qb-section' },
+            h('div', { className: 'qb-section-head' },
+              h('span', { className: 'qb-section-title' }, translate('anime.detailDownloads')),
+              h('span', { className: 'qb-hint' },
+                translate('anime.detailDownloadsCount', {
+                  live: detail.qbittorrent?.liveCount ?? 0,
+                  total: downloads.length,
+                }))),
+            downloads.length === 0
+              ? h('div', { className: 'qb-hint' }, translate('anime.detailDownloadsNone'))
+              : h('div', { className: 'qb-download-list' },
+                downloads.map((row) => {
+                  const percent = typeof row.progress === 'number' ? Math.round(row.progress * 100) : null
+                  return h('div', { key: row.hash || row.name, className: 'qb-download-row' },
+                    h('div', { className: 'qb-download-head' },
+                      h('span', { className: `qb-badge${row.present ? ' qb-badge-ok' : ''}` },
+                        row.present ? translate('anime.detailDownloadLive') : translate('anime.detailDownloadHistory')),
+                      row.episode === null || row.episode === undefined
+                        ? null
+                        : h('span', { className: 'qb-episode-label' }, row.episode),
+                      row.sonarrEpisode === null || row.sonarrEpisode === undefined
+                        ? null
+                        : h('span', { className: `qb-badge${row.imported ? ' qb-badge-ok' : ''}` },
+                          row.imported ? translate('anime.detailDownloadImported') : translate('anime.detailDownloadNotImported')),
+                      h('span', { className: 'qb-download-name', title: row.name }, row.name)),
+                    h('div', { className: 'qb-kv' },
+                      row.state ? translate('anime.detailDownloadState', { state: row.state }) : '',
+                      row.present && percent !== null
+                        ? ` · ${translate('anime.detailDownloadProgress', { percent })}`
+                        : '',
+                      row.savePath
+                        ? ` · ${translate('anime.detailDownloadSavePath', { path: row.savePath })}`
+                        : ''),
+                    row.present && percent !== null
+                      ? h('div', { className: 'qb-progress' },
+                        h('span', { style: { width: `${percent}%` } }))
+                      : null)
+                }))))
       }
 
       /** 新番 tab: season dropdown and anime rows from the MySQL store. */
@@ -1403,6 +1729,7 @@ window.__ModuleLoader__.load({
         const [syncing, setSyncing] = useState(false)
         const [synced, setSynced] = useState(null)
         const [busyId, setBusyId] = useState('')
+        const [detailId, setDetailId] = useState('')
 
         const loadItems = async (code) => {
           if (code === '') return
@@ -1463,6 +1790,22 @@ window.__ModuleLoader__.load({
           if (outcome.ok === true) await loadItems(season)
         }
 
+        const closeDetail = () => {
+          setDetailId('')
+          void loadItems(season)
+        }
+
+        if (detailId !== '') {
+          return h(AnimeDetail, {
+            t: translate,
+            animeId: detailId,
+            revision: props.revision,
+            onBack: closeDetail,
+            onSubscribe: props.onSubscribe,
+            onOpenRedownload: props.onOpenRedownload,
+          })
+        }
+
         const toolbar = h('div', { className: 'qb-toolbar' },
           h('select', {
             className: 'qb-select',
@@ -1502,6 +1845,7 @@ window.__ModuleLoader__.load({
                   busy: busyId === item.animeId,
                   disabled: busyId !== '' && busyId !== item.animeId,
                   onSubscribe: () => { void subscribe(item) },
+                  onOpen: () => { setDetailId(item.animeId) },
                 }))))
       }
 
@@ -1561,6 +1905,11 @@ window.__ModuleLoader__.load({
           }
           return outcome
         }, [run, notify])
+
+        /** Open the existing redownload dialog from an anime detail page. */
+        const openRedownload = useCallback((ruleName) => {
+          setDialog({ kind: 'redownload', rule: { name: ruleName } })
+        }, [])
 
         /** How many stored rules name one feed or folder's URLs. */
         const dependentRules = (row) => {
@@ -1691,7 +2040,12 @@ window.__ModuleLoader__.load({
 
         const rows = tab === 'feeds' ? visibleFeeds : visibleRules
         const body = tab === 'anime'
-          ? h(AnimeTab, { t: translate, onSubscribe: subscribeAnime })
+          ? h(AnimeTab, {
+            t: translate,
+            onSubscribe: subscribeAnime,
+            onOpenRedownload: openRedownload,
+            revision: state,
+          })
           : state === null
           ? (loading ? h('div', { className: 'qb-empty' }, translate('state.loading')) : null)
           : rows.length === 0

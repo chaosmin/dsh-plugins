@@ -20,7 +20,7 @@ tool change the same server state the same way.
 |---|---|
 | Feeds | refresh one feed, rename or move it (a `folder/name` path moves it into that folder), delete it, add a new one |
 | Auto-download rules | enable or disable, edit, delete, see the episodes it already downloaded, re-download episodes, create a rule from just a show name (or fill it in by hand); hide disabled rules |
-| Seasonal anime | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click |
+| Seasonal anime | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click, and open a detail view for Sonarr, qBittorrent and RSS |
 
 Rules name their feeds by RSS URL, which is what qBittorrent stores, so the page
 resolves those URLs back to feed names for display; the rules tab searches those
@@ -98,6 +98,29 @@ every subscribed feed's current articles, then:
 If a rule already exists for the anime (stored subscription, Sonarr tag, or the
 same show key), it is adopted instead of creating a second rule, and its tag is
 added when Sonarr knows the series.
+
+### Anime detail
+
+Double-clicking a season row (or pressing **详情**) opens a detail view for that
+anime:
+
+- **Sonarr**: the matched series, its path, imported/total episode counts and the
+  regular-season episodes with air date and status (imported, missing, unaired,
+  unmonitored), plus the quality of an imported file. An anime that is subscribed
+  goes through the same lookup-and-add path as subscription creation; an
+  unsubscribed one only shows what the existing Sonarr catalog already matches.
+- **qBittorrent**: live torrents (progress, state, category, tags, save path) and
+  historical rows from the plugin's `downloads` table. Each labelled episode is
+  mapped to its Sonarr episode so the view also says whether that episode is
+  already imported.
+- **RSS**: the rule's watched feeds, must/must-not filters, tags and how many
+  archived links / qBittorrent episodes exist.
+
+The **重新下载** button opens the same episode picker as the rules tab. Its
+inventory now merges the current feed articles, the plugin archive and recorded
+qBittorrent downloads. A re-download is added with the rule's Sonarr tag, save
+path and category, so the existing NAS rename hook resolves the episode and
+Sonarr imports it after completion.
 
 ### Link archive, downloads and re-download
 

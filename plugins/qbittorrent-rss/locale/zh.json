@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "qBittorrent RSS 订阅",
-    "description": "在左侧栏页面中查看、添加、刷新、删除 qBittorrent 的 RSS 订阅源，并管理把订阅变成下载的自动下载规则。",
+    "description": "在左侧栏页面中管理 qBittorrent 的 RSS 订阅与自动下载规则，查看新番表与番剧详情（Sonarr、qBittorrent、RSS），并归档链接用于重新下载。",
     "detail": "docs/DETAIL.md"
   }
 }

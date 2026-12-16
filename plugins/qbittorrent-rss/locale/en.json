@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "qBittorrent RSS",
-    "description": "List, add, refresh, and remove qBittorrent RSS feeds, and manage the auto-download rules that turn them into downloads, from a left-sidebar page.",
+    "description": "Manage qBittorrent RSS feeds and auto-download rules, browse a seasonal anime table with Sonarr/qBittorrent/RSS details, and archive links for re-download, from a left-sidebar page.",
     "detail": "docs/DETAIL.md"
   }
 }

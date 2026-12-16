@@ -1,6 +1,6 @@
 {
   "name": "@local/qbittorrent-rss",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Manage qBittorrent RSS feeds and Sonarr-friendly anime subscriptions, with an ACG Secrets season table stored in MySQL.",
