@@ -202,6 +202,20 @@ function episodeNumberFromTitle(title) {
   return match === null ? undefined : Number(match[1])
 }
 
+/** Descending episode order, used for downloads added in the same second. */
+function compareEpisodeDesc(left, right) {
+  const key = (label) => {
+    if (typeof label !== 'string') return [0, -1, '']
+    const explicit = /^S(\d+)E(\d+)$/.exec(label)
+    if (explicit !== null) return [Number(explicit[1]), Number(explicit[2]), label]
+    if (/^\d+$/.test(label)) return [0, Number(label), label]
+    return [0, -1, label]
+  }
+  const a = key(left)
+  const b = key(right)
+  return b[0] - a[0] || b[1] - a[1] || String(b[2]).localeCompare(String(a[2]))
+}
+
 /** Ranking facts for one feed's matching articles. */
 function rankFacts(hits) {
   let newest = 0
@@ -2044,7 +2058,10 @@ export function apply(ctx, config = {}) {
         magnetUri: row.magnet_uri ?? '',
         present: row.present === true,
       }
-    }).sort((left, right) => (Number(right.addedOn) || 0) - (Number(left.addedOn) || 0))
+    }).sort((left, right) =>
+      (Number(right.addedOn) || 0) - (Number(left.addedOn) || 0)
+      || compareEpisodeDesc(left.episode, right.episode)
+      || String(left.name ?? '').localeCompare(String(right.name ?? '')))
 
     return {
       anime: {

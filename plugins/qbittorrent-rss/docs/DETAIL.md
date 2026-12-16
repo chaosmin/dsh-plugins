@@ -118,9 +118,10 @@ anime:
   goes through the same lookup-and-add path as subscription creation; an
   unsubscribed one only shows what the existing Sonarr catalog already matches.
 - **qBittorrent**: live torrents (progress, state, category, tags, save path) and
-  historical rows from the plugin's `downloads` table. Each labelled episode is
-  mapped to its Sonarr episode so the view also says whether that episode is
-  already imported (imported status green, not imported red).
+  historical rows from the plugin's `downloads` table, newest first and by
+  descending episode when several were added in the same second. Each labelled
+  episode is mapped to its Sonarr episode so the view also says whether that
+  episode is already imported (imported status green, not imported red).
 - **RSS**: the rule's watched feeds, must/must-not filters, tags and how many
   archived links / qBittorrent episodes exist.
 
