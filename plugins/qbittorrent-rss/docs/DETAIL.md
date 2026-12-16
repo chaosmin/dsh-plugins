@@ -20,6 +20,7 @@ tool change the same server state the same way.
 |---|---|
 | Feeds | refresh one feed, rename or move it (a `folder/name` path moves it into that folder), delete it, add a new one |
 | Auto-download rules | enable or disable, edit, delete, see the episodes it already downloaded, re-download episodes, create a rule from just a show name (or fill it in by hand); hide disabled rules |
+| Seasonal anime | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click |
 
 Rules name their feeds by RSS URL, which is what qBittorrent stores, so the page
 resolves those URLs back to feed names for display; the rules tab searches those
@@ -30,9 +31,8 @@ names as well as the rule's own fields.
 **新建规则** opens with one field: the show name. **查找并填充** scans every
 subscribed feed and fills the rest of the form:
 
-1. It reads the articles qBittorrent already downloaded for each feed
-   (`rss/items?withData=true`, cached for 30 seconds; no extra network from this
-   machine). A feed that has never been refreshed shows nothing.
+1. It fetches every subscribed feed's XML directly (a minute's cache); a feed that
+   cannot be fetched falls back to qBittorrent's cached articles when it has them.
 2. A title matches when it contains the typed name, or every word of it.
 3. Feeds that stopped carrying the show fall outside a 7-day window behind the
    newest release; among the rest it picks the feed whose newest matching article
@@ -71,8 +71,66 @@ feeds still carry, tagged **缺失** (not in qBittorrent), **已有** (already h
   (irreversible), which is the only way a held episode downloads again.
 - The result line reports how many were added and how many were skipped.
 
-Only articles qBittorrent still keeps can be re-added: the feed holds the latest
-200 articles per source, so a much older episode has nothing left to add from.
+The inventory also includes links the plugin archived in MySQL (see below), so an
+episode the feed has since dropped can still be re-added. Without a database only
+the feed's current articles are available.
+
+### Seasonal anime and MySQL
+
+The **新番表** tab reads ACG Secrets.HK season pages from `202610` onward; older
+seasons are never fetched. A season page carries one JSON-LD list (names,
+alternate names, genres, staff, start date) and one HTML card per show (poster,
+new/sequel mark, broadcast slot); the parser joins them by anime id and fetches a
+detail page for the few cross-season cards that lack an original title. Rows live
+in `anime` / `anime_seasons`; a season older than 12 hours is refreshed on the next
+read, and **同步新番** forces it.
+
+**创建RSS订阅** matches the anime's names (season/cour suffixes stripped) against
+every subscribed feed's current articles, then:
+
+- creates one rule watching every feed with a match;
+- sets `mustContain` to the matched title variants joined by `|` (qBittorrent's OR)
+  and `mustNotContain` to batch markers found in the matches;
+- takes save path and category from the most common values already in use;
+- adds the Sonarr series title as the rule tag when Sonarr is configured;
+- archives every matched article link in `anime_links`.
+
+If a rule already exists for the anime (stored subscription, Sonarr tag, or the
+same show key), it is adopted instead of creating a second rule, and its tag is
+added when Sonarr knows the series.
+
+### Link archive, downloads and re-download
+
+`anime_links` keeps every feed article matched by a rule: title, link, magnet,
+infohash, episode, feed, publication time and a downloaded flag. `downloads` keeps
+what qBittorrent currently holds or has held: name, magnet, hashes, episode, save
+path, category, tags, state and times. Rows outlive the torrent, so deleting a
+completed torrent does not erase the link. A torrent belongs to a rule by tag or
+`mustContain`; it belongs to an anime through the subscription mapping or its
+title. When a torrent's infohash matches an archived link, the link is marked
+downloaded.
+
+A background sync runs every 15 minutes while `QBT_RSS_MYSQL_URL` is set, and
+**同步新番** runs it on demand. The account needs permission to create those
+tables in its database.
+
+### Sonarr automatic import
+
+Sonarr can only import a file when it can map it to a series and an episode.
+Downloads whose release names are Chinese (for example `[ANi] 某番剧 - 02 ...`)
+are rejected as an unknown series unless Sonarr has a matching alias or the file
+has been renamed. The existing qBittorrent `On Torrent Added` hook on the NAS
+renames a release when its rule tag is the Sonarr series title; rules created here
+carry exactly that tag. When a rule is adopted and its tags lack the series title,
+the Host adds it.
+
+If Sonarr does not have the anime at all, the Host searches Sonarr's catalog
+(lookup) and, only after a confident title match, adds the series using the
+installation's defaults: the anime root folder when one exists, the first quality
+profile, the first language profile, the `anime` tag, monitoring enabled and no
+automatic missing-episode search. A series is never created without a confident
+match. Without the Sonarr environment variables, rules still work but carry no
+tag, and import depends on Sonarr recognizing the release name itself.
 
 **Hide disabled** sits beside the rules search field: one click drops every paused
 rule from the list, and the choice is remembered in this browser. When the filter
@@ -119,6 +177,12 @@ address. Do not edit it; override the address in your profile's own patch layer
   `http://localhost:8080`.
 - `requestTimeoutMs` — one round trip's budget, default 12000.
 
+Two more settings are read from the environment (or a repo-root / plugin `.env`,
+never committed; see `.env.example`):
+`QBT_RSS_MYSQL_URL` for the anime/anime_links/downloads store and
+`QBT_RSS_SONARR_URL` + `QBT_RSS_SONARR_API_KEY` for tags and lookup. Optional
+`mysqlUrl`, `sonarrUrl` and `sonarrApiKey` fields in the row override them.
+
 After editing, turn the plugin off and on in **Settings → Plugins**, or restart
 DSH: the connector reads its address when the row starts.
 
@@ -142,12 +206,20 @@ configuration, and logs in on the first refused call.
   category, watched feeds, enabled); torrent-level parameters that a rule already
   stores are preserved as they are but cannot be edited here.
 - The show lookup is a heuristic over titles, not a catalogue: it cannot tell two
-  shows apart when their names overlap inside one title, and it only picks among
-  feeds qBittorrent has already fetched. The preview names its choice so a wrong
-  one is visible before you save.
+  shows apart when their names overlap inside one title. The preview names its
+  choice so a wrong one is visible before you save.
+- The seasonal table depends on ACG Secrets.HK's page structure; a site redesign
+  breaks the fetch, and the stored rows stay readable until then.
+- Sonarr series matching (including the auto-add fallback) is name-based; a
+  confident match requires a normalized title or alias match, and a failed match
+  creates no series.
 - Duplicate detection runs when a rule is created, not on every read: rules that
   already existed before this guard stay until you delete one, and are only
   tagged.
+- qBittorrent's own RSS article cache is separate from this plugin's link archive:
+  its `rss_max_articles_per_feed` setting must be greater than 0 (500 or more is
+  sensible) or its rules stop seeing new articles. The plugin reads feeds directly,
+  so its own archive works regardless, but qBittorrent still has to match them.
 - The page calls qBittorrent directly on every change; there is no live push, so
   changes made elsewhere appear after **Reload list**. **Refresh** on a feed row
   asks qBittorrent to re-download that feed, which is a different action.

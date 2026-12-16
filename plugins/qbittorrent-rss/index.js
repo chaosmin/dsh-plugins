@@ -9,11 +9,51 @@
  * string, so every mutation is sent form-encoded.
  */
 
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createAnimeStore, linkHash, infoHashOf, MYSQL_URL_ENV } from './anime-store.js'
+import { fetchSeasonAnime, seasonCodes, isSupportedSeason } from './anime-source.js'
+import { fetchFeedArticles } from './rss-feed.js'
+
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
+const ENV_FILES = [path.resolve(PLUGIN_DIR, '..', '..', '.env'), path.resolve(PLUGIN_DIR, '.env')]
+const ENV_VALUES = new Map()
+
+/** Read one name from a dotenv file, without touching the rest of the file. */
+function readEnvFile(file, name) {
+  try {
+    const text = fs.readFileSync(file, 'utf8')
+    let value = ''
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
+      if (match !== null && match[1] === name) value = match[2].replace(/^(['"])(.*)\1$/, '$2')
+    }
+    return value
+  } catch {
+    return ''
+  }
+}
+
+/** Environment value: process env first, then the repo-local .env files (never committed). */
+function envValue(name) {
+  const direct = process.env[name]
+  if (typeof direct === 'string' && direct.trim() !== '') return direct.trim()
+  if (ENV_VALUES.has(name)) return ENV_VALUES.get(name)
+  let value = ''
+  for (const file of ENV_FILES) {
+    const found = readEnvFile(file, name)
+    if (found !== '') value = found
+  }
+  ENV_VALUES.set(name, value)
+  return value
+}
+
 /**
  * Fallback when the row sets no baseUrl: the `QBT_BASE_URL` environment variable,
  * then a local qBittorrent. Put the real address in your profile's cordis.patch.yml.
  */
-const DEFAULT_BASE_URL = process.env.QBT_BASE_URL?.trim() || 'http://localhost:8080'
+const DEFAULT_BASE_URL = envValue('QBT_BASE_URL') || 'http://localhost:8080'
 
 /** Upper bound for one qBittorrent round trip. */
 const DEFAULT_TIMEOUT_MS = 12_000
@@ -378,6 +418,235 @@ function projectRule(name, rule) {
   return projected
 }
 
+/** Normalize a title for Sonarr series matching (width, case, punctuation and year). */
+function normSeriesTitle(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase()
+    .replace(/\(\d{4}\)\s*$/, '')
+    .replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]/g, '')
+}
+
+/** Every name an anime row carries: Chinese, original and aliases. */
+function animeNameList(anime) {
+  const names = [anime?.titleZh, anime?.titleOriginal, ...(Array.isArray(anime?.alternateNames) ? anime.alternateNames : [])]
+  return [...new Set(names.filter(name => typeof name === 'string' && name.trim() !== '').map(name => name.trim()))]
+}
+
+/** Title text with width, case, spaces and punctuation removed, for loose matching. */
+function looseText(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase()
+    .replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]/g, '')
+}
+
+/** Trailing season/quarter/cour markers that do not name a different show. */
+const SEASON_MARKER = /(?:[\s·・]*(?:第\s*[0-9一二三四五六七八九十百]+\s*[季期部度]|(?:season|part)\s*\d{1,2}|s\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|第?\s*\d{1,2}\s*(?:クール|cour)|前半|後半|后半))$/iu
+
+/** Names plus their base forms without a season or cour suffix. */
+function animeNameVariants(anime) {
+  const variants = []
+  for (const name of animeNameList(anime)) {
+    variants.push(name)
+    let base = name
+    for (let previous = ''; previous !== base;) {
+      previous = base
+      base = base.replace(SEASON_MARKER, '').trim()
+    }
+    if (base !== '' && base !== name) variants.push(base)
+  }
+  return [...new Set(variants)]
+}
+
+/** Per-series-list lookup cache: normalized title/alias -> series. */
+const SERIES_INDEXES = new WeakMap()
+
+/** Find the Sonarr series whose title or alias equals one of an anime's names. */
+function matchSeriesForAnime(seriesList, anime) {
+  if (!Array.isArray(seriesList) || seriesList.length === 0) return null
+  let index = SERIES_INDEXES.get(seriesList)
+  if (index === undefined) {
+    index = new Map()
+    for (const series of seriesList) {
+      const titles = [series?.title, ...(Array.isArray(series?.alternateTitles) ? series.alternateTitles.map(alt => alt?.title) : [])]
+        .map(normSeriesTitle)
+        .filter(Boolean)
+      for (const title of titles) if (!index.has(title)) index.set(title, series)
+    }
+    SERIES_INDEXES.set(seriesList, index)
+  }
+  for (const name of animeNameList(anime).map(normSeriesTitle).filter(Boolean)) {
+    const series = index.get(name)
+    if (series !== undefined) return series
+  }
+  const names = animeNameVariants(anime).map(normSeriesTitle).filter(name => name.length >= 5)
+  for (const name of names) {
+    const series = index.get(name)
+    if (series !== undefined) return series
+  }
+  // Fallback: a catalog title that is a meaningful prefix/substring of a name
+  // (for example "SAKAMOTO DAYS" for "SAKAMOTO DAYS 坂本日常 第2季").
+  let best = null
+  let bestScore = 0
+  for (const series of seriesList) {
+    const titles = [series?.title, ...(Array.isArray(series?.alternateTitles) ? series.alternateTitles.map(alt => alt?.title) : [])]
+      .map(normSeriesTitle)
+      .filter(title => title.length >= 5)
+    for (const title of titles) {
+      for (const name of names) {
+        if (!title.includes(name) && !name.includes(title)) continue
+        const score = Math.min(title.length, name.length)
+        if (score > bestScore) {
+          best = series
+          bestScore = score
+        }
+      }
+    }
+  }
+  return bestScore >= 6 ? best : null
+}
+
+/** The anime whose name occurs in a text (rule name, torrent name, tag). */
+function findAnimeByText(animeList, text) {
+  const folded = looseText(text)
+  let best = null
+  let bestLength = 0
+  for (const anime of Array.isArray(animeList) ? animeList : []) {
+    for (const name of animeNameVariants(anime)) {
+      const needle = looseText(name)
+      if (needle.length < 2) continue
+      if (folded.includes(needle) && needle.length > bestLength) {
+        best = anime
+        bestLength = needle.length
+      }
+    }
+  }
+  return best
+}
+
+/** First name of one anime that occurs in an article title, else null. */
+function matchAnimeNameInTitle(title, names) {
+  const folded = looseText(title)
+  for (const name of names) {
+    const needle = looseText(name)
+    if (needle === '') continue
+    if (folded.includes(needle)) return name
+  }
+  return null
+}
+
+/** qBittorrent rule tags (torrentParams.tags). */
+function ruleTags(rule) {
+  return Array.isArray(rule?.torrentParams?.tags)
+    ? rule.torrentParams.tags.filter(tag => typeof tag === 'string' && tag.trim() !== '')
+    : []
+}
+
+/**
+ * qBittorrent's non-regex mustContain: `|` separates alternatives and a space
+ * requires every token. An empty filter matches everything.
+ */
+function ruleFilterMatches(filter, foldedTitle) {
+  const text = String(filter ?? '')
+  if (text.trim() === '') return true
+  return text.split('|').some((group) => {
+    const tokens = foldText(group).split(/\s+/).filter(Boolean)
+    return tokens.length > 0 && tokens.every(token => foldedTitle.includes(token))
+  })
+}
+
+/** Whether one release title is matched by a stored rule. */
+function ruleMatchesTitle(rule, foldedTitle) {
+  if (rule?.useRegex) {
+    try {
+      if (!new RegExp(rule.mustContain ?? '', 'i').test(foldedTitle)) return false
+      if (rule.mustNotContain && new RegExp(rule.mustNotContain, 'i').test(foldedTitle)) return false
+      return true
+    } catch {
+      // An invalid regex falls back to the token form.
+    }
+  }
+  if (!ruleFilterMatches(rule?.mustContain, foldedTitle)) return false
+  if (rule?.mustNotContain && ruleFilterMatches(rule.mustNotContain, foldedTitle)) return false
+  return true
+}
+
+/** Whether a torrent belongs to a rule by tag or by the rule's title filter. */
+function ruleOwnsTorrent(rule, torrent) {
+  const tags = ruleTags(rule)
+  const torrentTags = typeof torrent?.tags === 'string'
+    ? torrent.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+    : []
+  if (tags.length > 0 && torrentTags.some(tag => tags.includes(tag))) return true
+  return ruleMatchesTitle(rule, foldText(torrent?.name))
+}
+
+/** Small Sonarr API client: series catalog, lookup, add and the few defaults needed for add. */
+function createSonarrClient({ url, apiKey }) {
+  const base = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : ''
+  const key = typeof apiKey === 'string' ? apiKey.trim() : ''
+  let cache = null
+  let cachedAt = 0
+
+  async function request(pathname, options = {}) {
+    if (base === '' || key === '') throw new QbError('sonarr/not-configured', 'Sonarr URL/API key is not configured')
+    const response = await fetch(`${base}${pathname}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        'X-Api-Key': key,
+        accept: 'application/json',
+        ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (!response.ok) {
+      let detail = ''
+      try {
+        detail = (await response.text()).slice(0, 200)
+      } catch {
+        detail = ''
+      }
+      throw new QbError('sonarr/http-error', `Sonarr answered HTTP ${response.status}${detail === '' ? '' : `: ${detail}`}`)
+    }
+    const text = await response.text()
+    return text.trim() === '' ? null : JSON.parse(text)
+  }
+
+  return {
+    get configured() {
+      return base !== '' && key !== ''
+    },
+    /** Cached Sonarr series list; callers treat a failure as "no series". */
+    async series({ force = false } = {}) {
+      if (!force && cache !== null && Date.now() - cachedAt < 60_000) return cache
+      const body = await request('/api/v3/series')
+      cache = Array.isArray(body) ? body : []
+      cachedAt = Date.now()
+      return cache
+    },
+    /** Search the TVDB catalog for a name. */
+    async lookup(term) {
+      return await request(`/api/v3/series/lookup?term=${encodeURIComponent(term)}`)
+    },
+    /** Add one series; the catalog cache is dropped so the next read sees it. */
+    async addSeries(body) {
+      const created = await request('/api/v3/series', { method: 'POST', body })
+      cache = null
+      return created
+    },
+    async rootFolders() {
+      return await request('/api/v3/rootfolder')
+    },
+    async qualityProfiles() {
+      return await request('/api/v3/qualityprofile')
+    },
+    async languageProfiles() {
+      return await request('/api/v3/languageprofile')
+    },
+    async tags() {
+      return await request('/api/v3/tag')
+    },
+  }
+}
+
 /** The qBittorrent Web API client: cookie handling, optional login, one error vocabulary. */
 function createConnector(options) {
   const baseUrl = normalizeBaseUrl(options.baseUrl)
@@ -515,17 +784,53 @@ function createConnector(options) {
     return out
   }
 
-  /** Every subscribed feed with its articles, at most half a minute stale. */
+  /**
+   * Every subscribed feed with its articles, at most a minute stale.
+   *
+   * Feeds are read directly so the plugin sees the feed's full window (and is
+   * not limited by qBittorrent's article cache). A feed that cannot be fetched
+   * falls back to qBittorrent's cached articles when it has them.
+   */
   async function scanFeeds() {
-    if (scan !== null && Date.now() - scannedAt < 30_000) return scan
-    const items = await json('/api/v2/rss/items?withData=true')
-    scan = collectFeeds(items, '', [])
+    if (scan !== null && Date.now() - scannedAt < 60_000) return scan
+    const tree = await json(RSS_ITEMS)
+    const feedRows = flattenFeeds(tree).filter(row => row.kind === 'feed' && typeof row.url === 'string' && row.url !== '')
+    const direct = await Promise.all(feedRows.map(async (row) => {
+      try {
+        const articles = await fetchFeedArticles(row.url)
+        return articles.length === 0 ? null : { path: row.path, url: row.url, articles }
+      } catch {
+        return null
+      }
+    }))
+    const feeds = direct.filter(feed => feed !== null)
+    const missing = feedRows.filter(row => !feeds.some(feed => feed.url === row.url))
+    if (missing.length > 0) {
+      try {
+        const data = await json(`${RSS_ITEMS}?withData=true`)
+        for (const feed of collectFeeds(data, '', [])) {
+          if (missing.some(row => row.url === feed.url) && feed.articles.length > 0) feeds.push(feed)
+        }
+      } catch {
+        // The qBittorrent article cache is only a fallback.
+      }
+    }
+    scan = feeds
     scannedAt = Date.now()
     return scan
   }
 
   return {
     baseUrl,
+
+    /** Every feed with its current articles (direct RSS, cached for a minute). */
+    feeds: scanFeeds,
+
+    /** Raw stored auto-download rules. */
+    rules: () => json(RSS_RULES),
+
+    /** Current qBittorrent torrents. */
+    torrents: () => json('/api/v2/torrents/info'),
 
     /** Whether a stored login exists, without revealing it. */
     async credentials() {
@@ -632,6 +937,33 @@ function createConnector(options) {
         if (rows.has(label)) continue
         rows.set(label, { label, title: torrent.name, feedPath: '', magnet: '', present: true, torrentHash: torrent.hash ?? null })
       }
+      // Links kept by the plugin outlive the feed window and qBittorrent's history.
+      let stored = []
+      try {
+        stored = (await options.externalLinksForRule?.(name)) ?? []
+      } catch {
+        stored = []
+      }
+      for (const link of stored) {
+        const label = link.episode || episodeOf(link.title ?? '')
+        if (!label) continue
+        const torrent = present.get(label)
+        const existing = rows.get(label)
+        if (existing !== undefined) {
+          if ((existing.magnet === '' || existing.magnet === undefined) && typeof link.magnet === 'string' && link.magnet !== '') {
+            existing.magnet = link.magnet
+          }
+          continue
+        }
+        rows.set(label, {
+          label,
+          title: link.title ?? '',
+          feedPath: link.feedPath ?? '',
+          magnet: typeof link.magnet === 'string' ? link.magnet : '',
+          present: torrent !== undefined,
+          torrentHash: torrent?.hash ?? null,
+        })
+      }
       const episodes = [...rows.values()].sort((left, right) => left.label.localeCompare(right.label, 'en'))
       return {
         name,
@@ -708,33 +1040,28 @@ function createConnector(options) {
       if (matched.length === 0) {
         throw new QbError('qb/no-match', `no subscribed feed has an article containing "${text}"`, undefined, { query: text })
       }
-      const newestOverall = matched.reduce((latest, feed) => Math.max(latest, feed.newest), 0)
-      // A feed that stopped carrying the show is older than this window.
-      const candidates = matched.filter(feed => feed.newest >= newestOverall - CURRENT_WINDOW_MS)
-      candidates.sort((left, right) =>
-        (left.newest - right.newest)
-        || (right.hits.length - left.hits.length)
-        || left.path.localeCompare(right.path))
-      const chosen = candidates[0]
-      const newestHit = [...chosen.hits].sort((left, right) => right.time - left.time)[0]
+      const allHits = matched.flatMap(feed => feed.hits)
+      const newestHit = [...allHits].sort((left, right) => right.time - left.time)[0]
       const showName = canonicalName(newestHit.title, text)
-      // Compose from the releases of the show itself, not of a partial match.
-      const titles = chosen.hits
-        .filter(article => foldText(article.title).includes(foldText(showName)))
-        .sort((left, right) => right.time - left.time)
-        .map(article => article.title)
+      // Pull every link: OR the query and the canonical name, one token group each.
+      const groups = [...new Set([text, showName]
+        .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
+        .filter(name => name !== ''))]
+      const newestOverall = matched.reduce((latest, feed) => Math.max(latest, feed.newest), 0)
+      const titles = [...allHits].sort((left, right) => right.time - left.time).map(article => article.title)
       return {
         query: text,
-        name: showName,
-        mustContain: composeContain(showName, favouriteResolution(titles), favouriteLanguageGroup(titles)),
+        name: showName || text,
+        mustContain: groups.join('|'),
         mustNotContain: batchMarkers(matched),
-        feedPath: chosen.path,
-        feedUrl: chosen.url,
-        affectedFeeds: [chosen.url],
-        newest: new Date(chosen.newest).toISOString(),
-        matchCount: chosen.hits.length,
+        feedPath: matched.map(feed => feed.path).join('、'),
+        feeds: matched.map(feed => feed.path),
+        feedCount: matched.length,
+        affectedFeeds: matched.map(feed => feed.url),
+        newest: new Date(newestOverall).toISOString(),
+        matchCount: titles.length,
         samples: titles.slice(0, 3),
-        candidates: candidates.map(feed => ({
+        candidates: matched.map(feed => ({
           feedPath: feed.path,
           feedUrl: feed.url,
           matchCount: feed.hits.length,
@@ -798,6 +1125,14 @@ function createConnector(options) {
         if (patch?.[field] !== undefined) next[field] = patch[field]
       }
       if (Array.isArray(patch?.affectedFeeds)) next.affectedFeeds = patch.affectedFeeds
+      if (Array.isArray(patch?.tags)) {
+        // Tags live in torrentParams and also drive the Sonarr rename hook.
+        const torrentParams = { ...(next.torrentParams ?? {}) }
+        torrentParams.tags = patch.tags.filter(tag => typeof tag === 'string' && tag.trim() !== '').map(tag => tag.trim())
+        if (typeof next.savePath === 'string' && next.savePath !== '') torrentParams.save_path = next.savePath
+        if (typeof next.assignedCategory === 'string' && next.assignedCategory !== '') torrentParams.category = next.assignedCategory
+        next.torrentParams = torrentParams
+      }
       // One show, one subscription: a new rule may not duplicate an existing one.
       if (isNew) {
         const nameKey = showKey(trimmed)
@@ -892,12 +1227,62 @@ export function apply(ctx, config = {}) {
     await credentials.deleteRecord(CREDENTIAL_KEY)
   }
 
+  const mysqlUrl = (typeof config?.mysqlUrl === 'string' && config.mysqlUrl.trim() !== '')
+    ? config.mysqlUrl.trim()
+    : envValue(MYSQL_URL_ENV)
+  let storePromise
+  /** Lazily open the MySQL store; a failed attempt is retried on the next call. */
+  const getStore = async () => {
+    if (mysqlUrl === '') throw new QbError('anime/db-not-configured', `${MYSQL_URL_ENV} is not configured`)
+    if (storePromise === undefined) {
+      storePromise = createAnimeStore(mysqlUrl).catch((error) => {
+        storePromise = undefined
+        throw error
+      })
+    }
+    return await storePromise
+  }
+  ctx.effect(() => () => {
+    if (storePromise !== undefined) {
+      void storePromise.then(store => store.close()).catch(() => {})
+    }
+  }, 'qbittorrent-rss: anime store')
+
+  const sonarr = createSonarrClient({
+    url: (typeof config?.sonarrUrl === 'string' && config.sonarrUrl.trim() !== '')
+      ? config.sonarrUrl.trim()
+      : envValue('QBT_RSS_SONARR_URL') || envValue('SONARR_URL'),
+    apiKey: (typeof config?.sonarrApiKey === 'string' && config.sonarrApiKey.trim() !== '')
+      ? config.sonarrApiKey.trim()
+      : envValue('QBT_RSS_SONARR_API_KEY') || envValue('SONARR_API_KEY'),
+  })
+
   const connector = createConnector({
     baseUrl: config?.baseUrl,
     timeoutMs: config?.requestTimeoutMs,
     readCredential,
     writeCredential,
     clearCredential,
+    externalLinksForRule: async (ruleName) => {
+      if (mysqlUrl === '') return []
+      try {
+        const store = await getStore()
+        const subscriptions = await store.subscriptions()
+        const animeId = subscriptions.find(row => row.rule_name === ruleName)?.anime_id ?? ''
+        const [links, downloads, animeLinks, animeDownloads] = await Promise.all([
+          store.linksForRule(ruleName),
+          store.downloadsForRule(ruleName),
+          animeId === '' ? [] : store.linksForAnime(animeId),
+          animeId === '' ? [] : store.downloadsForAnime(animeId),
+        ])
+        return [
+          ...[...links, ...animeLinks].map(link => ({ episode: link.episode, title: link.title, magnet: link.magnet, feedPath: link.feedPath })),
+          ...[...downloads, ...animeDownloads].map(row => ({ episode: row.episode, title: row.name, magnet: row.magnet_uri ?? '', feedPath: '' })),
+        ]
+      } catch {
+        return []
+      }
+    },
   })
 
   /** One operation, usable by the page route and by the agent tool alike. */
@@ -935,6 +1320,7 @@ export function apply(ctx, config = {}) {
         typeof request.password === 'string' ? request.password : '',
       )
     },
+    subscribeAnime: async request => subscribeAnime(request.animeId),
   }
 
   /** Failure envelope shared by both callers. */
@@ -961,6 +1347,450 @@ export function apply(ctx, config = {}) {
     } catch (error) {
       return { state: null, stateError: asFailure(error), result: result ?? null }
     }
+  }
+
+  /** Cached Sonarr catalog; an unconfigured or unreachable Sonarr reads as empty. */
+  async function loadSeries() {
+    if (!sonarr.configured) return []
+    try {
+      return await sonarr.series()
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * Find the Sonarr series for an anime, and when it is not in the catalog yet,
+   * look it up and add it with the installation's own defaults (anime root
+   * folder, first quality profile, "anime" tag, no automatic season search).
+   */
+  async function ensureSonarrSeries(anime) {
+    if (!sonarr.configured) return null
+    const catalog = await loadSeries()
+    const known = matchSeriesForAnime(catalog, anime)
+    if (known !== null) return known
+    const terms = [...new Set([anime.titleZh, anime.titleOriginal, ...(anime.alternateNames ?? [])]
+      .filter(term => typeof term === 'string' && term.trim() !== ''))].slice(0, 4)
+    for (const term of terms) {
+      let results
+      try {
+        results = await sonarr.lookup(term)
+      } catch {
+        continue
+      }
+      const match = matchSeriesForAnime(results, anime)
+      if (match === null) continue
+      if (Number(match.id) > 0) return match
+      try {
+        const [folders, profiles, languageProfiles, tags] = await Promise.all([
+          sonarr.rootFolders(),
+          sonarr.qualityProfiles(),
+          sonarr.languageProfiles().catch(() => []),
+          sonarr.tags().catch(() => []),
+        ])
+        const root = (Array.isArray(folders) ? folders : []).find(folder => /anime/i.test(String(folder?.path ?? '')) && folder?.accessible !== false)
+          ?? (Array.isArray(folders) ? folders : []).find(folder => folder?.accessible !== false)
+        const profile = (Array.isArray(profiles) ? profiles : [])[0]
+        if (root === undefined || profile === undefined) return null
+        const languageProfileId = (Array.isArray(languageProfiles) ? languageProfiles : [])[0]?.id ?? match.languageProfileId ?? 1
+        const animeTag = (Array.isArray(tags) ? tags : []).find(tag => String(tag?.label ?? '').toLowerCase() === 'anime')
+        const body = { ...match }
+        delete body.id
+        delete body.added
+        delete body.statistics
+        delete body.path
+        body.rootFolderPath = root.path
+        body.qualityProfileId = profile.id
+        body.languageProfileId = languageProfileId
+        body.monitored = true
+        body.seasonFolder = true
+        body.seriesType = 'standard'
+        body.tags = animeTag !== undefined ? [animeTag.id] : (Array.isArray(match.tags) ? match.tags : [])
+        body.addOptions = { monitor: 'all', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
+        const created = await sonarr.addSeries(body)
+        return created ?? match
+      } catch {
+        continue
+      }
+    }
+    return null
+  }
+
+  /** Fetch one season from ACG Secrets when its row is missing or older than 12 hours. */
+  async function ensureSeason(season, force = false) {
+    if (!isSupportedSeason(season)) {
+      throw new QbError('anime/bad-season', `season ${season} is outside the supported range`)
+    }
+    const store = await getStore()
+    const stored = await store.season(season)
+    let stale = true
+    if (stored !== undefined && stored !== null) {
+      const fetched = Date.parse(`${String(stored.fetched_at ?? '').replace(' ', 'T')}Z`)
+      stale = !Number.isFinite(fetched) || Date.now() - fetched > 12 * 60 * 60 * 1000
+    }
+    if (!force && !stale) return
+    const result = await fetchSeasonAnime(season)
+    await store.upsertSeason(season, result.title, result.items)
+  }
+
+  /** Refresh every supported season; failures are collected instead of aborting. */
+  async function ensureSeasons(force = false) {
+    const errors = []
+    for (const season of seasonCodes()) {
+      try {
+        await ensureSeason(season, force)
+      } catch (error) {
+        errors.push(String(error?.message ?? error))
+      }
+    }
+    return errors
+  }
+
+  /**
+   * Map existing RSS rules to anime through their Sonarr tag, so rules created
+   * by another tool (for example the hourly autosub job) show as subscribed.
+   */
+  async function reconcileSubscriptions() {
+    if (mysqlUrl === '') return
+    try {
+      const store = await getStore()
+      const [rules, subscriptions, animeList] = await Promise.all([
+        connector.rules(), store.subscriptions(), store.allAnime(),
+      ])
+      const seriesList = await loadSeries()
+      const byAnime = new Map(subscriptions.map(row => [row.anime_id, row.rule_name]))
+      const byRule = new Map(subscriptions.map(row => [row.rule_name, row.anime_id]))
+      const seriesToAnime = new Map()
+      const seriesByAnime = new Map()
+      for (const anime of animeList) {
+        const series = matchSeriesForAnime(seriesList, anime)
+        if (series !== null) {
+          seriesToAnime.set(normSeriesTitle(series.title), anime.animeId)
+          seriesByAnime.set(anime.animeId, series)
+        }
+      }
+      for (const [ruleName, rule] of Object.entries(rules ?? {})) {
+        let animeId = byRule.get(ruleName) ?? ''
+        if (animeId === '') {
+          for (const tag of ruleTags(rule)) {
+            animeId = seriesToAnime.get(normSeriesTitle(tag)) ?? ''
+            if (animeId !== '') break
+          }
+        }
+        if (animeId === '') {
+          const anime = findAnimeByText(animeList, ruleName)
+          if (anime !== null) animeId = anime.animeId
+        }
+        if (animeId === '') continue
+        if (!byRule.has(ruleName) && !byAnime.has(animeId)) {
+          await store.saveSubscription(animeId, ruleName)
+          byAnime.set(animeId, ruleName)
+          byRule.set(ruleName, animeId)
+        }
+        // Repair a rule that predates the Sonarr-tag convention.
+        const series = seriesByAnime.get(animeId)
+        if (series === undefined) continue
+        const tags = ruleTags(rule)
+        if (tags.some(tag => normSeriesTitle(tag) === normSeriesTitle(series.title))) continue
+        try {
+          const nextTags = [...tags, series.title]
+          await connector.saveRule(ruleName, { tags: nextTags })
+          if (rule.torrentParams !== null && typeof rule.torrentParams === 'object') rule.torrentParams.tags = nextTags
+        } catch {
+          // Tag repair is best effort; the next sync tries again.
+        }
+      }
+    } catch {
+      // Mapping is best effort; the rest of the sync still runs.
+    }
+  }
+
+  /** Article rows one rule matches in the current feed scan. */
+  function linkRowsFor(ruleName, rule, feeds, animeId) {
+    const rows = []
+    for (const feed of feeds) {
+      for (const article of feed.articles) {
+        if (!ruleMatchesTitle(rule, foldText(article.title))) continue
+        const magnet = typeof article.magnet === 'string' ? article.magnet : ''
+        rows.push({
+          linkHash: linkHash(`${ruleName}|${article.link || magnet || article.title}`, magnet, article.title),
+          animeId: animeId ?? null,
+          ruleName,
+          feedPath: feed.path,
+          feedUrl: feed.url,
+          title: article.title,
+          link: article.link ?? '',
+          magnet,
+          infoHash: infoHashOf(magnet),
+          episode: episodeOf(article.title) ?? null,
+          publishedAt: article.time,
+        })
+      }
+    }
+    return rows
+  }
+
+  /** Keep every link every rule matches; this is the plugin's own feed archive. */
+  async function syncLinks() {
+    const store = await getStore()
+    const [rules, feeds] = await Promise.all([connector.rules(), connector.feeds()])
+    await reconcileSubscriptions()
+    const subscriptions = await store.subscriptions()
+    const byRule = new Map(subscriptions.map(row => [row.rule_name, row.anime_id]))
+    const rows = []
+    for (const [ruleName, rule] of Object.entries(rules ?? {})) {
+      rows.push(...linkRowsFor(ruleName, rule, feeds, byRule.get(ruleName) ?? null))
+    }
+    await store.upsertLinks(rows)
+    return { rules: Object.keys(rules ?? {}).length, links: rows.length }
+  }
+
+  /** Remember what qBittorrent holds, including the magnet links it downloaded. */
+  async function syncDownloads() {
+    const store = await getStore()
+    const [torrents, rules, animeList, subscriptions] = await Promise.all([
+      connector.torrents(), connector.rules(), store.allAnime(), store.subscriptions(),
+    ])
+    const byRule = new Map(subscriptions.map(row => [row.rule_name, row.anime_id]))
+    const ruleEntries = Object.entries(rules ?? {})
+    const rows = []
+    for (const torrent of Array.isArray(torrents) ? torrents : []) {
+      let ruleName = ''
+      for (const [name, rule] of ruleEntries) {
+        if (ruleOwnsTorrent(rule, torrent)) {
+          ruleName = name
+          break
+        }
+      }
+      let animeId = ruleName !== '' ? (byRule.get(ruleName) ?? '') : ''
+      if (animeId === '') {
+        const anime = findAnimeByText(animeList, `${torrent.name ?? ''} ${torrent.tags ?? ''}`)
+        if (anime !== null) animeId = anime.animeId
+      }
+      const infoHash = String(torrent.infohash_v1 || torrent.hash || '').toLowerCase()
+      const addedOn = Number(torrent.added_on)
+      const completionOn = Number(torrent.completion_on)
+      rows.push({
+        torrentHash: String(torrent.hash || infoHash),
+        animeId: animeId || null,
+        ruleName: ruleName || null,
+        name: String(torrent.name ?? ''),
+        magnetUri: typeof torrent.magnet_uri === 'string' ? torrent.magnet_uri : null,
+        infoHash: infoHash || null,
+        episode: episodeOf(torrent.name) ?? null,
+        savePath: typeof torrent.save_path === 'string' ? torrent.save_path : null,
+        category: typeof torrent.category === 'string' ? torrent.category : null,
+        tags: typeof torrent.tags === 'string' ? torrent.tags : null,
+        state: typeof torrent.state === 'string' ? torrent.state : null,
+        addedOn: Number.isFinite(addedOn) ? addedOn : null,
+        completionOn: Number.isFinite(completionOn) && completionOn > 0 ? completionOn : null,
+      })
+    }
+    await store.upsertDownloads(rows)
+    await store.markDownloadedMany(rows.map(row => row.infoHash).filter(Boolean))
+    return { torrents: rows.length }
+  }
+
+  /** One background sync at a time; returns the latest summary. */
+  let syncPromise = null
+  let lastSync = { at: 0, rules: 0, links: 0, torrents: 0, error: '' }
+  async function runSync() {
+    if (syncPromise !== null) return await syncPromise
+    syncPromise = (async () => {
+      try {
+        const links = await syncLinks()
+        const downloads = await syncDownloads()
+        lastSync = { at: Date.now(), rules: links.rules, links: links.links, torrents: downloads.torrents, error: '' }
+      } catch (error) {
+        lastSync = { ...lastSync, at: Date.now(), error: error?.message ?? String(error) }
+      } finally {
+        syncPromise = null
+      }
+      return lastSync
+    })()
+    return await syncPromise
+  }
+
+  /** Season choices with what is already stored. */
+  async function animeSeasons() {
+    const store = await getStore()
+    const stored = await store.seasons()
+    const byCode = new Map(stored.map(row => [row.season, row]))
+    const codes = [...new Set([...seasonCodes(), ...stored.map(row => row.season)])]
+      .filter(code => String(code) >= '202610')
+      .sort()
+    return codes.map(code => ({
+      code,
+      label: `${code.slice(0, 4)}年${Number(code.slice(4, 6))}月`,
+      count: byCode.get(code)?.item_count ?? 0,
+      fetchedAt: byCode.get(code)?.fetched_at ?? null,
+    }))
+  }
+
+  /** One season's anime rows, with subscription and Sonarr matching facts. */
+  async function animeList(season, refresh = false) {
+    await ensureSeason(season, refresh)
+    await reconcileSubscriptions()
+    const store = await getStore()
+    const [items, subscriptions, rules, seriesList] = await Promise.all([
+      store.animeList(season), store.subscriptions(), connector.rules(), loadSeries(),
+    ])
+    const byAnime = new Map(subscriptions.map(row => [row.anime_id, row.rule_name]))
+    const active = new Set(Object.keys(rules ?? {}))
+    return items.map((item) => {
+      const subscribed = byAnime.get(item.animeId) ?? ''
+      return {
+        ...item,
+        ruleName: active.has(subscribed) ? subscribed : '',
+        sonarrTitle: matchSeriesForAnime(seriesList, item)?.title ?? '',
+      }
+    })
+  }
+
+  /**
+   * Create (or adopt) a qBittorrent RSS rule for one anime and archive every
+   * matching link. A new rule watches every feed with a match, matches all
+   * known title variants, and carries the Sonarr series title as its tag so the
+   * existing rename hook can rename downloads for automatic Sonarr import.
+   */
+  async function subscribeAnime(animeId) {
+    const store = await getStore()
+    const anime = await store.animeById(String(animeId ?? ''))
+    if (anime === undefined) throw new QbError('anime/not-found', `no anime with id ${String(animeId)}`)
+    const rules = await connector.rules()
+    const subscriptions = await store.subscriptions()
+    const series = await ensureSonarrSeries(anime)
+    const names = animeNameVariants(anime)
+
+    let ruleName = subscriptions.find(row => row.anime_id === anime.animeId)?.rule_name ?? ''
+    if (ruleName !== '' && rules[ruleName] === undefined) ruleName = ''
+    if (ruleName === '') {
+      for (const [name, rule] of Object.entries(rules ?? {})) {
+        const sameShow = showKey(name) === showKey(anime.titleZh)
+        const tagged = series !== null
+          && ruleTags(rule).some(tag => normSeriesTitle(tag) === normSeriesTitle(series.title))
+        if (sameShow || tagged) {
+          ruleName = name
+          break
+        }
+      }
+    }
+
+    if (ruleName !== '') {
+      const rule = rules[ruleName]
+      let tagsUpdated = false
+      if (series !== null) {
+        const tags = ruleTags(rule)
+        if (!tags.some(tag => normSeriesTitle(tag) === normSeriesTitle(series.title))) {
+          await connector.saveRule(ruleName, { tags: [...tags, series.title] })
+          tagsUpdated = true
+        }
+      }
+      await store.saveSubscription(anime.animeId, ruleName)
+      void runSync()
+      return {
+        ruleName,
+        created: false,
+        tagsUpdated,
+        sonarr: series?.title ?? '',
+        warning: series === null ? 'sonarr/not-found' : '',
+      }
+    }
+
+    const feeds = await connector.feeds()
+    const matchedFeeds = []
+    const matchedNames = new Set()
+    for (const feed of feeds) {
+      const hits = []
+      for (const article of feed.articles) {
+        const name = matchAnimeNameInTitle(article.title, names)
+        if (name !== null) {
+          hits.push(article)
+          matchedNames.add(name)
+        }
+      }
+      if (hits.length > 0) matchedFeeds.push({ feed, hits })
+    }
+    if (matchedFeeds.length === 0) {
+      throw new QbError('qb/no-match', `no subscribed feed has an article matching "${anime.titleZh}"`, undefined, { query: anime.titleZh })
+    }
+
+    let createdName = anime.titleZh.trim()
+    if (rules[createdName] !== undefined) createdName = `${createdName} (${anime.season})`
+    if (rules[createdName] !== undefined) createdName = `${createdName} ${anime.animeId}`
+    const matchedHits = matchedFeeds.flatMap(entry => entry.hits)
+    // qBittorrent treats a space as "all tokens present" and `|` as OR, so drop
+    // punctuation and keep every word as its own token.
+    const matchedVariantOrder = names.filter(name => matchedNames.has(name))
+    const groups = [...new Set(matchedVariantOrder
+      .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
+      .filter(name => name !== ''))]
+    const mustContain = groups.join('|')
+    const markers = BATCH_MARKERS.filter(marker => matchedHits.some(article => foldText(article.title).includes(foldText(marker))))
+    const ruleList = Object.values(rules ?? {})
+    const patch = {
+      mustContain,
+      mustNotContain: markers.join('|'),
+      useRegex: false,
+      affectedFeeds: matchedFeeds.map(entry => entry.feed.url),
+      savePath: mostCommonValue(ruleList.map(rule => rule?.savePath)) ?? '/Downloads',
+      assignedCategory: mostCommonValue(ruleList.map(rule => rule?.assignedCategory)) ?? '',
+    }
+    if (series !== null) patch.tags = [series.title]
+    await connector.saveRule(createdName, patch, true)
+    const rows = []
+    for (const { feed, hits } of matchedFeeds) {
+      for (const article of hits) {
+        const magnet = typeof article.magnet === 'string' ? article.magnet : ''
+        rows.push({
+          linkHash: linkHash(`${createdName}|${article.link || magnet || article.title}`, magnet, article.title),
+          animeId: anime.animeId,
+          ruleName: createdName,
+          feedPath: feed.path,
+          feedUrl: feed.url,
+          title: article.title,
+          link: article.link ?? '',
+          magnet,
+          infoHash: infoHashOf(magnet),
+          episode: episodeOf(article.title) ?? null,
+          publishedAt: article.time,
+        })
+      }
+    }
+    await store.upsertLinks(rows)
+    await store.saveSubscription(anime.animeId, createdName)
+    void runSync()
+    return {
+      ruleName: createdName,
+      created: true,
+      tagsUpdated: false,
+      sonarr: series?.title ?? '',
+      warning: series === null ? 'sonarr/not-found' : '',
+      feeds: matchedFeeds.length,
+      links: rows.length,
+    }
+  }
+
+  /** Background sync: season rows, link archive and downloaded links. */
+  if (mysqlUrl !== '') {
+    ctx.effect(() => {
+      let stopped = false
+      const tick = async () => {
+        if (stopped) return
+        try {
+          await ensureSeasons(false)
+          await runSync()
+        } catch {
+          // A background sync must never crash the plugin.
+        }
+      }
+      void tick()
+      const timer = setInterval(() => { void tick() }, 15 * 60 * 1000)
+      return () => {
+        stopped = true
+        clearInterval(timer)
+      }
+    }, 'qbittorrent-rss: anime background sync')
   }
 
   /** The page API: state, then one action per request. */
@@ -1025,6 +1855,33 @@ export function apply(ctx, config = {}) {
           payload = JSON.parse(text)
         } catch {
           sendJson(response, 400, { ok: false, code: 'request/body', message: 'the request body must be JSON' })
+          return
+        }
+        if (payload?.action === 'animeSeasons') {
+          try {
+            sendJson(response, 200, { ok: true, seasons: await animeSeasons() })
+          } catch (error) {
+            sendJson(response, 200, asFailure(error))
+          }
+          return
+        }
+        if (payload?.action === 'animeList') {
+          try {
+            sendJson(response, 200, { ok: true, items: await animeList(String(payload.season ?? ''), payload.refresh === true) })
+          } catch (error) {
+            sendJson(response, 200, asFailure(error))
+          }
+          return
+        }
+        if (payload?.action === 'syncAnime') {
+          try {
+            const season = typeof payload.season === 'string' ? payload.season : ''
+            if (season !== '') await ensureSeason(season, payload.refresh === true)
+            const summary = await runSync()
+            sendJson(response, 200, { ok: true, sync: summary })
+          } catch (error) {
+            sendJson(response, 200, asFailure(error))
+          }
           return
         }
         if (payload?.action === 'ruleEpisodes') {

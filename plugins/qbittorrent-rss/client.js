@@ -28,6 +28,7 @@ window.__ModuleLoader__.load({
       'page.title': 'qBittorrent RSS 订阅',
       'tabs.feeds': '订阅源',
       'tabs.rules': '自动下载规则',
+      'tabs.anime': '新番表',
       'action.refresh': '刷新',
       'action.reload': '刷新列表',
       'action.addFeed': '添加订阅',
@@ -50,11 +51,11 @@ window.__ModuleLoader__.load({
       'field.pathHint': '例如 「动画/字幕组」；留空则由 qBittorrent 自动命名',
       'field.ruleName': '规则名称',
       'rule.query': '番剧名称',
-      'rule.queryHint': '只填番剧名即可：会在所有订阅源里找更新最早的那一条，并自动填好包含/不包含和监视的源',
+      'rule.queryHint': '只填番剧名即可：会在所有匹配的订阅源里拉取全部链接，并自动填好包含/不包含和监视的源',
       'rule.find': '查找并填充',
       'rule.searching': '查找中…',
       'placeholder.query': '例如 某暗部的少女共栖',
-      'rule.found': '已选源「{feed}」：更新最早 {time}，共 {count} 条匹配',
+      'rule.found': '将拉取 {feeds} 个源的全部 {count} 条匹配文章（最新 {time}）',
       'rule.moreCandidates': '另有 {count} 个源也有这部番',
       'field.mustContain': '必须包含',
       'field.mustNotContain': '不能包含',
@@ -150,6 +151,24 @@ window.__ModuleLoader__.load({
       'error.generic': '操作失败。',
       'error.detail': '详情：{message}',
       'error.partial': '改动已保存，但读取最新状态失败。',
+      'anime.season': '季度',
+      'anime.sync': '同步新番',
+      'anime.syncing': '同步中…',
+      'anime.synced': '已同步：{links} 条链接 · {torrents} 个种子',
+      'anime.loading': '正在读取新番表…',
+      'anime.empty': '这个季度还没有数据',
+      'anime.subscribe': '创建RSS订阅',
+      'anime.subscribing': '创建中…',
+      'anime.subscribed': '已订阅',
+      'anime.new': '新作',
+      'anime.continue': '续作',
+      'anime.air': '播出：{time}',
+      'anime.sonarr': 'Sonarr 已匹配',
+      'anime.noSonarr': 'Sonarr 未找到',
+      'toast.animeSubscribed': '已创建 RSS 订阅「{rule}」',
+      'toast.animeSubscribedNoSonarr': '已创建 RSS 订阅「{rule}」，但 Sonarr 里没找到对应剧集，自动导入需要先在 Sonarr 添加这部剧',
+      'error.dbNotConfigured': '还没有配置 MySQL 连接（环境变量 QBT_RSS_MYSQL_URL）',
+      'error.badSeason': '季度参数不合法。',
       'count.feeds': '{count} 个订阅源',
       'count.rules': '{count} 条规则',
     }
@@ -159,6 +178,7 @@ window.__ModuleLoader__.load({
       'page.title': 'qBittorrent RSS',
       'tabs.feeds': 'Feeds',
       'tabs.rules': 'Auto-download rules',
+      'tabs.anime': 'Seasonal anime',
       'action.refresh': 'Refresh',
       'action.reload': 'Reload list',
       'action.addFeed': 'Add feed',
@@ -181,11 +201,11 @@ window.__ModuleLoader__.load({
       'field.pathHint': 'For example “Anime/Sub group”; leave empty to let qBittorrent name it',
       'field.ruleName': 'Rule name',
       'rule.query': 'Show name',
-      'rule.queryHint': 'Just the show name: the plugin scans every feed, picks the one that released the current episode earliest, and fills in the filters and feed',
+      'rule.queryHint': 'Just the show name: the plugin pulls every link from every matching feed and fills in the filters and watched feeds',
       'rule.find': 'Find and fill',
       'rule.searching': 'Searching…',
       'placeholder.query': 'For example, a show title',
-      'rule.found': 'Using “{feed}”: earliest update {time}, {count} matches',
+      'rule.found': 'Pulls every match from {feeds} feeds: {count} articles (newest {time})',
       'rule.moreCandidates': '{count} other feeds also carry it',
       'field.mustContain': 'Must contain',
       'field.mustNotContain': 'Must not contain',
@@ -281,6 +301,24 @@ window.__ModuleLoader__.load({
       'error.generic': 'The operation failed.',
       'error.detail': 'Details: {message}',
       'error.partial': 'The change was saved, but reading the latest state failed.',
+      'anime.season': 'Season',
+      'anime.sync': 'Sync anime',
+      'anime.syncing': 'Syncing…',
+      'anime.synced': 'Synced: {links} links, {torrents} torrents',
+      'anime.loading': 'Reading the season table…',
+      'anime.empty': 'No data for this season yet',
+      'anime.subscribe': 'Create RSS subscription',
+      'anime.subscribing': 'Creating…',
+      'anime.subscribed': 'Subscribed',
+      'anime.new': 'New',
+      'anime.continue': 'Sequel',
+      'anime.air': 'Airs: {time}',
+      'anime.sonarr': 'Matched in Sonarr',
+      'anime.noSonarr': 'Not in Sonarr',
+      'toast.animeSubscribed': 'Created RSS subscription “{rule}”',
+      'toast.animeSubscribedNoSonarr': 'Created RSS subscription “{rule}”, but Sonarr has no matching series yet; add the series in Sonarr for automatic import',
+      'error.dbNotConfigured': 'MySQL is not configured yet (environment variable QBT_RSS_MYSQL_URL)',
+      'error.badSeason': 'The season value is not valid.',
       'count.feeds': '{count} feeds',
       'count.rules': '{count} rules',
     }
@@ -295,6 +333,9 @@ window.__ModuleLoader__.load({
       'qb/duplicate-rule': 'error.duplicate-rule',
       'qb/no-match': 'error.no-match',
       'qb/no-episodes': 'error.no-episodes',
+      'anime/db-not-configured': 'error.dbNotConfigured',
+      'anime/bad-season': 'error.badSeason',
+      'anime/not-found': 'error.not-found',
       'qb/not-found': 'error.not-found',
       'qb/invalid-argument': 'error.invalid',
       'qb/invalid-base-url': 'error.invalid',
@@ -386,6 +427,26 @@ window.__ModuleLoader__.load({
 .qb-episodes{max-height:260px}
 .qb-ep-label{flex:none;min-width:46px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}
 .qb-ep-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.qb-select{height:36px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;outline:none}
+.qb-select:focus{border-color:var(--dsw-alias-brand-primary)}
+.qb-anime-list{display:flex;flex-direction:column;border:0.5px solid var(--dsw-alias-border-l1);border-radius:14px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
+.qb-anime-row{display:flex;align-items:flex-start;gap:14px;padding:12px 14px;border-top:0.5px solid var(--dsw-alias-border-l1)}
+.qb-anime-row:first-child{border-top:0}
+.qb-anime-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.qb-anime-poster{flex:none;width:64px;height:90px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
+.qb-anime-poster img{display:block;width:100%;height:100%;object-fit:cover}
+.qb-anime-noimg{font-size:20px}
+.qb-anime-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.qb-anime-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-weight:500}
+.qb-anime-title a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);text-decoration:none}
+.qb-anime-title a:hover{text-decoration:underline}
+.qb-anime-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.qb-anime-meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.qb-anime-genres{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.qb-tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:18px}
+.qb-anime-action{flex:none;display:flex;align-items:center;padding-top:2px}
+.qb-anime-rule{font-size:12px;color:var(--dsw-alias-state-success-primary)}
+.qb-badge-ok{color:var(--dsw-alias-state-success-primary)}
 .qb-switch{position:relative;flex:none;width:34px;height:20px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background .15s}
 .qb-switch::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-switch-thumb,#fff);transition:transform .15s}
 .qb-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary)}
@@ -593,6 +654,22 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** POST one page-API action and return its JSON payload or a transport failure. */
+    async function postAction(payload) {
+      try {
+        const response = await fetch(`${API}/action`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        const body = await response.json().catch(() => null)
+        if (!response.ok || body === null) return { ok: false, code: 'transport', message: `HTTP ${response.status}` }
+        return body
+      } catch (cause) {
+        return { ok: false, code: 'transport', message: String(cause) }
+      }
+    }
+
     /** A short-lived confirmation line above the list. */
     function useToast() {
       const [toast, setToast] = useState(null)
@@ -715,6 +792,21 @@ window.__ModuleLoader__.load({
         }
         // The failure object itself supplies placeholders such as `{rule}`.
         return t(key, error)
+      }
+
+      /** Display text for an anime's broadcast slot. */
+      const formatAnimeAir = (item) => {
+        const parts = []
+        if (typeof item.airDateText === 'string' && item.airDateText !== '') parts.push(item.airDateText)
+        if (typeof item.airTime === 'string' && /^\d{1,2}:\d{2}$/.test(item.airTime)) {
+          parts.push(`${item.airDay ?? ''} ${item.airTime}`.trim())
+        } else if ((item.airDay ?? '') !== '' || (item.airTime ?? '') !== '') {
+          parts.push(`${item.airDay ?? ''} ${item.airTime ?? ''}`.trim())
+        }
+        if (parts.length === 0 && typeof item.startDate === 'string' && item.startDate !== '') {
+          parts.push(item.startDate.slice(0, 10))
+        }
+        return parts.join(' · ')
       }
 
       /** Absolute time for a rule's last match. */
@@ -1042,13 +1134,10 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'qb-notice' },
             h('span', { className: 'qb-notice-text' },
               translate('rule.found', {
-                feed: suggestion.feedPath,
+                feeds: suggestion.feedCount ?? suggestion.feeds?.length ?? 1,
                 time: formatTime(suggestion.newest),
                 count: suggestion.matchCount,
               }),
-              suggestion.candidates.length > 1
-                ? ` ${translate('rule.moreCandidates', { count: suggestion.candidates.length - 1 })}`
-                : '',
               suggestion.samples.length === 0
                 ? null
                 : h('span', {
@@ -1263,6 +1352,159 @@ window.__ModuleLoader__.load({
             }, translate('action.save'))))
       }
 
+      /** One anime row: poster, names, air slot, tags and the subscribe action. */
+      function AnimeRow(props) {
+        const { item, t: translate } = props
+        const genres = Array.isArray(item.genres) ? item.genres : []
+        return h('div', { className: 'qb-anime-row', role: 'listitem' },
+          h('div', { className: 'qb-anime-poster' },
+            typeof item.imageUrl === 'string' && item.imageUrl !== ''
+              ? h('img', { src: item.imageUrl, alt: '', loading: 'lazy' })
+              : h('span', { className: 'qb-anime-noimg' }, '?')),
+          h('div', { className: 'qb-anime-main' },
+            h('div', { className: 'qb-anime-title' },
+              h('a', { href: item.siteUrl, target: '_blank', rel: 'noreferrer', title: item.titleZh }, item.titleZh),
+              item.kind === 'continue'
+                ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
+                : item.kind === 'new' ? h('span', { className: 'qb-badge' }, translate('anime.new')) : null,
+              item.ruleName !== ''
+                ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed'))
+                : null),
+            typeof item.titleOriginal === 'string' && item.titleOriginal !== ''
+              ? h('div', { className: 'qb-anime-sub', title: item.titleOriginal }, item.titleOriginal)
+              : null,
+            h('div', { className: 'qb-anime-meta' },
+              h('span', null, translate('anime.air', { time: formatAnimeAir(item) })),
+              item.sonarrTitle !== ''
+                ? h('span', { title: item.sonarrTitle }, translate('anime.sonarr'))
+                : h('span', null, translate('anime.noSonarr'))),
+            genres.length > 0
+              ? h('div', { className: 'qb-anime-genres' },
+                genres.map(genre => h('span', { key: genre, className: 'qb-tag' }, genre)))
+              : null),
+          h('div', { className: 'qb-anime-action' },
+            item.ruleName !== ''
+              ? h('span', { className: 'qb-anime-rule', title: item.ruleName }, translate('anime.subscribed'))
+              : h('button', {
+                type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+                disabled: props.busy || props.disabled,
+                onClick: props.onSubscribe,
+              }, props.busy ? translate('anime.subscribing') : translate('anime.subscribe'))))
+      }
+
+      /** 新番 tab: season dropdown and anime rows from the MySQL store. */
+      function AnimeTab(props) {
+        const { t: translate } = props
+        const [seasons, setSeasons] = useState([])
+        const [season, setSeason] = useState('')
+        const [items, setItems] = useState([])
+        const [loading, setLoading] = useState(true)
+        const [error, setError] = useState(null)
+        const [syncing, setSyncing] = useState(false)
+        const [synced, setSynced] = useState(null)
+        const [busyId, setBusyId] = useState('')
+
+        const loadItems = async (code) => {
+          if (code === '') return
+          setLoading(true)
+          setError(null)
+          const res = await postAction({ action: 'animeList', season: code })
+          setLoading(false)
+          if (res.ok !== true) {
+            setError(res)
+            return
+          }
+          setItems(res.items ?? [])
+        }
+
+        const loadSeasons = async () => {
+          setLoading(true)
+          setError(null)
+          const res = await postAction({ action: 'animeSeasons' })
+          if (res.ok !== true) {
+            setLoading(false)
+            setError(res)
+            return
+          }
+          const list = res.seasons ?? []
+          setSeasons(list)
+          const now = new Date()
+          const quarter = `${now.getFullYear()}${String(Math.floor(now.getMonth() / 3) * 3 + 1).padStart(2, '0')}`
+          const preferred = list.find(entry => entry.code === quarter)?.code ?? list[list.length - 1]?.code ?? ''
+          setSeason(preferred)
+          if (preferred === '') setLoading(false)
+        }
+
+        useEffect(() => { void loadSeasons() }, [])
+        useEffect(() => {
+          if (season !== '') void loadItems(season)
+        }, [season])
+
+        const sync = async () => {
+          if (syncing || season === '') return
+          setSyncing(true)
+          setError(null)
+          const res = await postAction({ action: 'syncAnime', season, refresh: true })
+          setSyncing(false)
+          if (res.ok !== true) {
+            setError(res)
+            return
+          }
+          setSynced(res.sync ?? null)
+          if (res.sync?.error) setError({ code: 'anime/sync', message: res.sync.error })
+          await loadItems(season)
+        }
+
+        const subscribe = async (item) => {
+          if (busyId !== '') return
+          setBusyId(item.animeId)
+          const outcome = await props.onSubscribe(item)
+          setBusyId('')
+          if (outcome.ok === true) await loadItems(season)
+        }
+
+        const toolbar = h('div', { className: 'qb-toolbar' },
+          h('select', {
+            className: 'qb-select',
+            value: season,
+            'aria-label': translate('anime.season'),
+            onChange: (event) => { setSeason(event.target.value); setSynced(null) },
+          }, seasons.map(entry => h('option', { key: entry.code, value: entry.code }, entry.label ?? entry.code))),
+          h('button', {
+            type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
+            disabled: syncing || loading || season === '',
+            onClick: () => { void sync() },
+          }, h(RefreshGlyph), syncing ? translate('anime.syncing') : translate('anime.sync')),
+          synced === null
+            ? null
+            : h('span', { className: 'qb-hint' },
+              translate('anime.synced', { links: synced.links ?? 0, torrents: synced.torrents ?? 0 })))
+
+        return h('div', { className: 'qb-anime' },
+          toolbar,
+          error !== null
+            ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
+              h('span', { className: 'qb-notice-text' }, describeError(error)),
+              h('button', {
+                type: 'button', className: 'qb-btn',
+                onClick: () => { void (season === '' ? loadSeasons() : loadItems(season)) },
+              }, translate('action.retry')))
+            : null,
+          loading
+            ? h('div', { className: 'qb-empty' }, translate('anime.loading'))
+            : items.length === 0
+              ? h('div', { className: 'qb-empty' }, translate('anime.empty'))
+              : h('div', { className: 'qb-anime-list', role: 'list' },
+                items.map(item => h(AnimeRow, {
+                  key: item.animeId,
+                  item,
+                  t: translate,
+                  busy: busyId === item.animeId,
+                  disabled: busyId !== '' && busyId !== item.animeId,
+                  onSubscribe: () => { void subscribe(item) },
+                }))))
+      }
+
       /** The page. */
       function RssPage(props) {
         const translate = typeof props.t === 'function' ? props.t : t
@@ -1308,6 +1550,18 @@ window.__ModuleLoader__.load({
           return outcome
         }, [run, closeDialog, notify])
 
+        /** Create or adopt the RSS rule for one anime, then announce the result. */
+        const subscribeAnime = useCallback(async (anime) => {
+          const outcome = await run('subscribeAnime', { animeId: anime.animeId }, `anime:${anime.animeId}`)
+          if (outcome.ok === true) {
+            const result = outcome.result ?? {}
+            notify(result.sonarr ? 'toast.animeSubscribed' : 'toast.animeSubscribedNoSonarr', {
+              rule: result.ruleName ?? anime.titleZh,
+            })
+          }
+          return outcome
+        }, [run, notify])
+
         /** How many stored rules name one feed or folder's URLs. */
         const dependentRules = (row) => {
           const urls = row.kind === 'feed'
@@ -1350,10 +1604,12 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'qb-btn', 'data-variant': 'primary',
                 onClick: () => { setDialog({ kind: 'addFeed' }) }, disabled: state === null,
               }, h(PlusGlyph), translate('action.addFeed'))
-              : h('button', {
-                type: 'button', className: 'qb-btn', 'data-variant': 'primary',
-                onClick: () => { setDialog({ kind: 'addRule' }) }, disabled: state === null,
-              }, h(PlusGlyph), translate('action.addRule'))))
+              : tab === 'rules'
+                ? h('button', {
+                  type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+                  onClick: () => { setDialog({ kind: 'addRule' }) }, disabled: state === null,
+                }, h(PlusGlyph), translate('action.addRule'))
+                : null))
 
         const tabs = h('div', { className: 'qb-tabs', role: 'tablist' },
           h('button', {
@@ -1367,7 +1623,12 @@ window.__ModuleLoader__.load({
             'aria-selected': tab === 'rules',
             onClick: () => { setTab('rules'); setSearch('') },
           }, translate('tabs.rules'),
-          state === null ? null : h('span', { className: 'qb-count' }, String(rules.length))))
+          state === null ? null : h('span', { className: 'qb-count' }, String(rules.length))),
+          h('button', {
+            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-anime',
+            'aria-selected': tab === 'anime',
+            onClick: () => { setTab('anime'); setSearch('') },
+          }, translate('tabs.anime')))
 
         const notices = []
         if (connectionError !== null) {
@@ -1396,7 +1657,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'qb-notice-text' }, translate(toast.key, toast.params))))
         }
 
-        const toolbar = state === null ? null : h('div', { className: 'qb-toolbar' },
+        const toolbar = state === null || tab === 'anime' ? null : h('div', { className: 'qb-toolbar' },
           h('div', { className: 'qb-search' },
             h(SearchGlyph),
             h('input', {
@@ -1429,7 +1690,9 @@ window.__ModuleLoader__.load({
               : translate('state.emptyFiltered')
 
         const rows = tab === 'feeds' ? visibleFeeds : visibleRules
-        const body = state === null
+        const body = tab === 'anime'
+          ? h(AnimeTab, { t: translate, onSubscribe: subscribeAnime })
+          : state === null
           ? (loading ? h('div', { className: 'qb-empty' }, translate('state.loading')) : null)
           : rows.length === 0
             ? h('div', { className: 'qb-empty' }, rowEmpty)

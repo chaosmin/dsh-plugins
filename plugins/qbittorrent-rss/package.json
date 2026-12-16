@@ -1,9 +1,9 @@
 {
   "name": "@local/qbittorrent-rss",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Manage qBittorrent RSS feeds and auto-download rules from a left-sidebar page.",
+  "description": "Manage qBittorrent RSS feeds and Sonarr-friendly anime subscriptions, with an ACG Secrets season table stored in MySQL.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -13,6 +13,9 @@
   "files": [
     "index.js",
     "client.js",
+    "anime-source.js",
+    "anime-store.js",
+    "rss-feed.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
@@ -33,5 +36,8 @@
       ]
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
 }

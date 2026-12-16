@@ -1,12 +1,15 @@
 # qbittorrent-rss
 
-DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自动下载规则，同时提供同功能的 Agent 工具 `qbittorrent_rss`，可以直接在对话里让 AI 操作。
+DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自动下载规则，并从 ACG Secrets 拉取新番表、一键为新番创建 RSS 订阅。同时提供同功能的 Agent 工具 `qbittorrent_rss`，可以直接在对话里让 AI 操作。
 
 ## 功能
 
 - **订阅源**：添加、删除、刷新、重命名，或移动到文件夹（路径写成 `folder/name`）。
 - **自动下载规则**：启用/停用、编辑、删除，查看已下载的集数，重新下载缺失的集。
 - **按番剧名一键建规则**：只填番剧名，插件会在所有订阅源里找最早更新这部番的源，自动填好“必须包含 / 必须不包含”和要监视的源。
+- **新番表**：按季度（`xxxx01 / xxxx04 / xxxx07 / xxxx10`，从 `202610` 开始）展示 ACG Secrets 的番剧海报、中文名、原名、新作/续作、播出时间、分类标签；每行可以一键创建 RSS 订阅。
+- **完整链接存档**：规则匹配到的每一条文章链接都写入 MySQL（`anime_links`），不限于 qBittorrent 当前保留的文章窗口；qBittorrent 里出现过的种子和磁力链接也保存下来（`downloads`），所以老剧集也能重新下载。
+- **Sonarr 联动**：创建规则时把 Sonarr 剧集标题写入规则 tag，配合 qBittorrent 的 `On Torrent Added` 重命名钩子让 Sonarr 自动导入。Sonarr 里还没有这部剧时，会用标题查询并自动添加（需要配置 Sonarr）。
 - **防误操作**：删除订阅源前提示有多少条规则在用它；“匹配所有文章”的规则必须手动确认才能保存；同一部番不允许建第二条订阅规则。
 - **Agent 工具** `qbittorrent_rss`：支持的操作有 `list`、`addFeed`、`removeFeed`、`refreshFeed`、`moveFeed`、`saveRule`、`setRuleEnabled`、`removeRule`、`saveCredentials`。页面和工具调用的是同一套实现。
 
@@ -15,18 +18,29 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 - DeepSeek Harness 桌面版（或其他带 web UI 的 profile）
 - qBittorrent 5.x，已开启 Web UI（**设置 → Web UI**）
 - 运行 DSH 的机器能访问 qBittorrent 的 Web UI 地址
+- 可选（新番表 / 链接存档 / 重新下载老剧集）：一个 MySQL 8+ 或 MariaDB 数据库
+- 可选（自动导入）：Sonarr v4 的 URL 和 API Key
+
+如果不用 MySQL，RSS 订阅与规则管理仍然可用，只是没有“新番表”和跨订阅源的文章链接存档。
 
 ## 安装
 
 1. 克隆本仓库（见[根目录 README](../../README.md#在一台机器上安装)）。
-2. 退出 DSH，把插件链接进 profile：
+2. 安装插件依赖（MySQL 驱动）：
+
+   ```bash
+   cd plugins/qbittorrent-rss
+   npm install
+   ```
+
+3. 退出 DSH，把插件链接进 profile：
 
    ```bash
    cd ~/.dsh/profiles/desktop
    pnpm add @local/qbittorrent-rss@link:/path/to/dsh-plugins/plugins/qbittorrent-rss
    ```
 
-3. 在同一目录的 `package.json` 里，把 `"@local/qbittorrent-rss"` 加进 `dsh.profile.bundles` 数组：
+4. 在同一目录的 `package.json` 里，把 `"@local/qbittorrent-rss"` 加进 `dsh.profile.bundles` 数组：
 
    ```json
    {
@@ -40,7 +54,9 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 
 ## 配置
 
-在 profile 的补丁层 `~/.dsh/profiles/<profile>/cordis.patch.yml` 末尾写上你的 qBittorrent 地址。这个文件只在本机，不会进仓库：
+### qBittorrent 地址
+
+在 profile 的补丁层 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里覆盖（这个文件只在本机，不会进仓库）：
 
 ```yaml
 - id: qbittorrent-rss
@@ -55,17 +71,40 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 | `baseUrl` | 环境变量 `QBT_BASE_URL`，没有则 `http://localhost:8080` | qBittorrent Web UI 地址 |
 | `requestTimeoutMs` | `12000` | 单次请求超时（毫秒） |
 
-不要改插件目录里的 `cordis.patch.yml`，那里只有占位地址。
+### MySQL（新番表 / 链接存档）
 
-### 登录
+数据库连接串只从环境变量读取，不写进仓库文件。可以直接在 shell 里导出的环境变量，也可以写在仓库根目录的 `.env` 或插件目录的 `.env`（已被 `.gitignore` 忽略）：
 
-- 如果 qBittorrent 把你的局域网加进了免认证白名单（**Web UI → 对本地主机上的客户端跳过身份验证 / IP 子网白名单**），不需要登录。
-- 否则打开插件页面顶部的状态标签，填写用户名和密码。账号存在 DSH 凭据库（记录名 `qbittorrent-rss/webui`），不会写进任何配置文件。
+```bash
+export QBT_RSS_MYSQL_URL='mysql://<user>:<password>@<mysql-host>:3306/<database>'
+```
+
+也接受 `mysql://<user>:<password>@<mysql-host>:<database>` 这种省略端口、把数据库名写在冒号后的写法（端口按 3306 处理）。
+
+插件首次连接时会自动建表：`anime`、`anime_seasons`、`anime_links`、`downloads`、`anime_subscriptions`。不需要手工执行建表 SQL；不要改动连接用户对这几张表的权限。
+
+### Sonarr（自动导入）
+
+同样用环境变量，可选：
+
+```bash
+export QBT_RSS_SONARR_URL='http://<sonarr-host>:<port>'
+export QBT_RSS_SONARR_API_KEY='<sonarr-api-key>'
+```
+
+也可用插件配置项 `sonarrUrl` / `sonarrApiKey` 覆盖（写在 profile 补丁里）。API Key 也可以放进 DSH 凭据库后再配置，但环境变量最省事；不要提交到仓库。
+
+### qBittorrent 的一处必要设置
+
+qBittorrent 的 **设置 → RSS → 每个订阅源最大文章数** 不能为 `0`：`0` 会让 qBittorrent 不保存任何文章，RSS 规则就不会匹配到新链接。建议设成 `500` 以上（本插件直接读订阅源 XML，不受这个缓存上限影响，但 qBittorrent 的规则引擎仍需要它）。
 
 ## 使用
 
 1. 启动 DSH。左侧栏 **插件** 旁会出现 RSS 图标，点开就是管理页面。
-2. 在对话里也可以直接让 AI 操作，例如：
+2. 页面有三个标签：**订阅源**、**自动下载规则**、**新番表**。
+   - 新番表：下拉框选择季度，点「同步新番」会刷新 ACG 数据、规则匹配链接和 qBittorrent 种子记录。打开对应的番剧行会显示「创建RSS订阅」；已存在订阅的番剧会显示「已订阅」。
+   - 创建 RSS 订阅时，规则会监视所有在该番剧标题上有匹配的订阅源，并用所有标题变体（中文名、原名、别名）做 OR 匹配；Sonarr 匹配到的剧集标题会写入规则 tag。
+3. 在对话里也可以直接让 AI 操作，例如：
    - “列出 qBittorrent 的 RSS 订阅”
    - “添加订阅源 https://example.com/feed.xml，放到 Anime 文件夹”
    - “停用规则 XXX”
@@ -78,8 +117,11 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 | --- | --- |
 | `qb/unreachable` | 检查 `baseUrl` 是否正确、DSH 所在机器能否访问该地址 |
 | `qb/unauthorized` | 地址不在免认证白名单内，在页面里登录 |
-| 按番剧名找不到文章 | 先在 qBittorrent 里刷新订阅源；插件只读取 qBittorrent 已经抓到的文章 |
-| 重新下载找不到老剧集 | qBittorrent 每个源只保留最近 200 篇文章，更早的无法重新添加 |
+| 新番表提示数据库未配置 | 设置 `QBT_RSS_MYSQL_URL` 环境变量后重启 DSH，或把值写进仓库根目录 `.env` 后重启 |
+| 按番剧名找不到文章 | 插件直接读订阅源 XML；确认订阅源地址可访问，或先在 qBittorrent 里刷新订阅源 |
+| 重新下载找不到老剧集 | 需要 MySQL：插件会从 `anime_links` / `downloads` 里的历史磁力链接补全；没有数据库时只能使用订阅源当前保留的文章 |
+| 下载完成 Sonarr 不导入 | 让 Sonarr 里有对应剧集，并确认规则的 tag 等于该 Sonarr 剧集标题；设置了 Sonarr 的环境变量后，插件创建订阅时会自动加 tag 并自动添加缺失剧集 |
+| 规则没有匹配到新一集 | 确认 qBittorrent 的“每个订阅源最大文章数”大于 0，并且订阅源仍能刷新 |
 
 更多行为细节和限制见 [docs/DETAIL.md](docs/DETAIL.md)。
 

@@ -6,7 +6,7 @@
 
 | 插件 | 说明 |
 | --- | --- |
-| [`qbittorrent-rss`](plugins/qbittorrent-rss/README.md) | 左侧栏页面 + Agent 工具，管理 qBittorrent 的 RSS 订阅与自动下载规则 |
+| [`qbittorrent-rss`](plugins/qbittorrent-rss/README.md) | 左侧栏页面 + Agent 工具：管理 qBittorrent RSS 订阅与规则，ACG Secrets 新番表（MySQL），链接存档与重新下载，Sonarr 自动导入联动 |
 
 ## 在一台机器上安装
 
@@ -16,10 +16,16 @@ git clone git@github.com:<you>/dsh-plugins.git ~/Developer/Deepseek/dsh-plugins
 cd ~/Developer/Deepseek/dsh-plugins
 git config core.hooksPath .githooks        # 启用提交门禁
 
-# 2. 退出 DSH 桌面版，然后把插件链接进 profile（desktop 为桌面版 profile）
+# 2. 安装插件自己的依赖（目前 qbittorrent-rss 需要 mysql2）
+cd plugins/qbittorrent-rss
+npm install
+
+# 3. 退出 DSH 桌面版，然后把插件链接进 profile（desktop 为桌面版 profile）
 cd ~/.dsh/profiles/desktop
 pnpm add @local/qbittorrent-rss@link:$HOME/Developer/Deepseek/dsh-plugins/plugins/qbittorrent-rss
 ```
+
+插件的 MySQL 连接串与 Sonarr 访问信息放在环境变量（或仓库根目录 `.env`，已被忽略），见 [`.env.example`](.env.example)。
 
 再在 `package.json` 的 `dsh.profile.bundles` 数组里加入 `"@local/qbittorrent-rss"`。
 
