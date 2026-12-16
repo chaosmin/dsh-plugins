@@ -2551,10 +2551,17 @@ export function apply(ctx, config = {}) {
         magnetUri: row.magnet_uri ?? '',
         present: row.present === true,
       }
-    }).sort((left, right) =>
-      (Number(right.addedOn) || 0) - (Number(left.addedOn) || 0)
-      || compareEpisodeDesc(left.episode, right.episode)
-      || String(left.name ?? '').localeCompare(String(right.name ?? '')))
+    }).sort((left, right) => {
+      const leftLabel = typeof left.episode === 'string' && left.episode !== ''
+      const rightLabel = typeof right.episode === 'string' && right.episode !== ''
+      if (leftLabel !== rightLabel) return leftLabel ? -1 : 1
+      if (leftLabel) {
+        const byEpisode = compareEpisodeDesc(left.episode, right.episode)
+        if (byEpisode !== 0) return byEpisode
+      }
+      return (Number(right.addedOn) || 0) - (Number(left.addedOn) || 0)
+        || String(left.name ?? '').localeCompare(String(right.name ?? ''))
+    })
 
     return {
       anime: {

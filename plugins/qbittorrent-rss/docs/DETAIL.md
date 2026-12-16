@@ -139,8 +139,9 @@ anime:
   goes through the same lookup-and-add path as subscription creation; an
   unsubscribed one only shows what the existing Sonarr catalog already matches.
 - **qBittorrent**: live torrents (progress, state, category, tags, save path) and
-  historical rows from the plugin's `downloads` table, newest first and by
-  descending episode when several were added in the same second. Each labelled
+  historical rows from the plugin's `downloads` table, sorted by descending
+  episode number first (including manually added magnets); within the same
+  episode, newest added first, and unlabelled rows last. Each labelled
   episode is mapped to its Sonarr episode so the view also says whether that
   episode is already imported (imported status green, not imported red). For a
   subscribed anime, a magnet input below the list adds a missed episode: it uses
