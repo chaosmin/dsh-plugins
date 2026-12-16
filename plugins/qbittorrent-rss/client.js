@@ -175,6 +175,7 @@ window.__ModuleLoader__.load({
       'anime.detailSonarrUnmatched': 'Sonarr 里还没有这部剧；创建 RSS 订阅时会尝试按标题查询并自动添加。',
       'anime.detailSeriesPath': '路径：{path}',
       'anime.detailSonarrStats': '已导入 {files} / {aired} 集（共 {total} 集）',
+      'anime.detailReleaseGroups': '已导入发布组：{groups}',
       'anime.detailEpisodesEmpty': 'Sonarr 里还没有剧集数据。',
       'anime.episodeHasFile': '已导入',
       'anime.episodeMissing': '缺失',
@@ -185,6 +186,7 @@ window.__ModuleLoader__.load({
       'anime.detailRssNone': '还没有 RSS 订阅。创建后会拉取所有匹配源的全部链接并归档。',
       'anime.detailRssFeeds': '监视源：{feeds}',
       'anime.detailRssFilters': '包含：{must} ／ 排除：{mustNot}',
+      'anime.detailRssRegex': '包含 / 排除：使用正则表达式过滤（长表达式已隐藏）',
       'anime.detailRssTags': '规则标签：{tags}',
       'anime.detailRssArchive': '存档：{links} 条可用链接，qBittorrent 中 {present} 集',
       'anime.detailRedownloadHint': '重新下载会带上规则的 Sonarr tag，下载完成后由现有重命名钩子自动导入 Sonarr。',
@@ -360,6 +362,7 @@ window.__ModuleLoader__.load({
       'anime.detailSonarrUnmatched': 'Sonarr does not have this series yet; creating the RSS subscription will try a title lookup and add it.',
       'anime.detailSeriesPath': 'Path: {path}',
       'anime.detailSonarrStats': 'Imported {files} / {aired} episodes ({total} total)',
+      'anime.detailReleaseGroups': 'Imported release groups: {groups}',
       'anime.detailEpisodesEmpty': 'Sonarr has no episode data yet.',
       'anime.episodeHasFile': 'Imported',
       'anime.episodeMissing': 'Missing',
@@ -370,6 +373,7 @@ window.__ModuleLoader__.load({
       'anime.detailRssNone': 'No RSS subscription yet. Creating one pulls every matching link from every feed and archives it.',
       'anime.detailRssFeeds': 'Watches: {feeds}',
       'anime.detailRssFilters': 'Must contain: {must} / Must not contain: {mustNot}',
+      'anime.detailRssRegex': 'Must contain / must not contain: regex filter (long expressions hidden)',
       'anime.detailRssTags': 'Rule tags: {tags}',
       'anime.detailRssArchive': 'Archive: {links} usable links, {present} episodes in qBittorrent',
       'anime.detailRedownloadHint': 'Re-downloads carry the rule’s Sonarr tag, so the existing rename hook imports them into Sonarr after completion.',
@@ -1648,6 +1652,9 @@ window.__ModuleLoader__.load({
                   typeof sonarr.series.path === 'string' && sonarr.series.path !== ''
                     ? h('div', { className: 'qb-kv' }, translate('anime.detailSeriesPath', { path: sonarr.series.path }))
                     : null,
+                  Array.isArray(stats?.releaseGroups) && stats.releaseGroups.length > 0
+                    ? h('div', { className: 'qb-kv' }, translate('anime.detailReleaseGroups', { groups: stats.releaseGroups.join('、') }))
+                    : null,
                   episodes.length === 0
                     ? h('div', { className: 'qb-hint' }, translate('anime.detailEpisodesEmpty'))
                     : h('div', { className: 'qb-episode-list' },
@@ -1693,11 +1700,13 @@ window.__ModuleLoader__.load({
                       ? rule.feedNames.join('、')
                       : (Array.isArray(rule.affectedFeeds) && rule.affectedFeeds.length > 0 ? rule.affectedFeeds.join('、') : '—'),
                   })),
-                h('div', { className: 'qb-kv' },
-                  translate('anime.detailRssFilters', {
-                    must: rule.mustContain || '—',
-                    mustNot: rule.mustNotContain || '—',
-                  })),
+                rule.useRegex === true
+                  ? h('div', { className: 'qb-kv' }, translate('anime.detailRssRegex'))
+                  : h('div', { className: 'qb-kv' },
+                    translate('anime.detailRssFilters', {
+                      must: rule.mustContain || '—',
+                      mustNot: rule.mustNotContain || '—',
+                    })),
                 Array.isArray(rule.tags) && rule.tags.length > 0
                   ? h('div', { className: 'qb-kv' }, translate('anime.detailRssTags', { tags: rule.tags.join('、') }))
                   : null,

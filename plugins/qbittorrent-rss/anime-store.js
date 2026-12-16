@@ -395,6 +395,18 @@ export async function createAnimeStore(url) {
       return rows
     },
 
+    /** Release-group / feed-path pairs learned from stored torrents and links. */
+    async releaseGroupFeeds() {
+      const [rows] = await pool.query(
+        `SELECT DISTINCT d.name AS name, l.feed_path AS feed_path
+         FROM downloads d
+         JOIN anime_links l ON l.info_hash = d.info_hash
+         WHERE d.info_hash IS NOT NULL AND d.info_hash <> ''
+           AND l.feed_path IS NOT NULL AND l.feed_path <> ''`,
+      )
+      return rows.map(row => ({ name: row.name, feedPath: row.feed_path }))
+    },
+
     /** Downloads of one anime, newest first. */
     async downloadsForAnime(animeId) {
       const [rows] = await pool.query('SELECT * FROM downloads WHERE anime_id = ? ORDER BY added_on DESC', [animeId])

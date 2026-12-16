@@ -89,9 +89,16 @@ read, and **同步新番** forces it.
 **创建RSS订阅** matches the anime's names (season/cour suffixes stripped) against
 every subscribed feed's current articles, then:
 
-- ranks those feeds by latest episode, episode coverage, and earliest release of
-  the latest episode, and picks one source;
+- when Sonarr already has imported episode files, reads their release group and
+  gives feeds carrying that group top priority (so a new season stays with the
+  team used by earlier seasons); only when no matching feed carries the group
+  does the normal ranking apply;
+- ranks the remaining feeds by latest episode, episode coverage, and earliest
+  release of the latest episode, and picks one source;
 - creates one rule watching only that feed;
+- if Sonarr already imported some episodes of the current season, excludes those
+  exact matching feed titles (in regex mode) so qBittorrent only adds the missing
+  episodes; the release-group priority still applies at the same time;
 - sets `mustContain` to the matched title variants (OR) narrowed by the chosen
   source's usual resolution and language group, and `mustNotContain` to batch
   markers found in its matches;
@@ -110,9 +117,10 @@ added when Sonarr knows the series.
 Double-clicking a season row (or pressing **详情**) opens a detail view for that
 anime:
 
-- **Sonarr**: the matched series, its path, imported/total episode counts and the
-  regular-season episodes with air date and status (imported, missing, unaired,
-  unmonitored), plus the quality of an imported file. Statuses are colour-coded
+- **Sonarr**: the matched series, its path, imported release groups, imported/total
+  episode counts and the regular-season episodes with air date and status
+  (imported, missing, unaired, unmonitored), plus the quality of an imported file.
+  Statuses are colour-coded
   (imported green, missing red, unmonitored amber); an incomplete Sonarr count is
   red in both the list and the detail header. An anime that is subscribed
   goes through the same lookup-and-add path as subscription creation; an

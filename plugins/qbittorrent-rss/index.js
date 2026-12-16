@@ -583,6 +583,116 @@ function findSonarrEpisode(label, episodes) {
   return aired[0] ?? [...candidates].sort((left, right) => Date.parse(left.airDateUtc ?? '') - Date.parse(right.airDateUtc ?? ''))[0] ?? null
 }
 
+/** Normalize a release-group label for comparison. */
+function normReleaseGroup(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]/g, '')
+}
+
+/** Bracket groups in a release title, including each `&`-joined team. */
+function releaseGroupCandidates(text) {
+  const groups = []
+  const source = String(text ?? '')
+  for (const match of source.matchAll(/[\[【]([^\]】]{1,80})[\]】]/g)) {
+    const inner = match[1].trim()
+    if (inner === '') continue
+    groups.push(inner)
+    for (const part of inner.split(/\s*[&＆+＋]\s*/)) {
+      if (part.trim() !== '') groups.push(part.trim())
+    }
+  }
+  return [...new Set(groups)]
+}
+
+/** Common fansub names whose Sonarr release group differs from the feed label. */
+const RELEASE_GROUP_ALIASES = [
+  { match: /喵萌|nekomoe/i, aliases: ['喵萌奶茶屋', '喵萌', 'Nekomoe kissaten', 'Nekomoe'] },
+  { match: /桜都|樱都|sakurato/i, aliases: ['桜都字幕组', '樱都字幕组', 'Sakurato'] },
+  { match: /天月|skymoon/i, aliases: ['天月動漫&發佈組', '天月动漫&发布组', 'Skymoon-Raws', 'Skymoon'] },
+  { match: /lolihouse/i, aliases: ['LoliHouse', 'GreenTea', '绿茶字幕组'] },
+  { match: /绿茶|greentea/i, aliases: ['绿茶字幕组', 'GreenTea'] },
+]
+
+/** Extra group aliases implied by a feed path or channel name. */
+function releaseGroupAliasesFor(value) {
+  const keys = new Set()
+  const text = String(value ?? '')
+  for (const entry of RELEASE_GROUP_ALIASES) {
+    if (!entry.match.test(text)) continue
+    for (const alias of entry.aliases) {
+      const key = normReleaseGroup(alias)
+      if (key !== '') keys.add(key)
+    }
+  }
+  return keys
+}
+
+/** Feed paths that name a release group (from its titles, aliases and learned pairs). */
+function feedReleaseGroupKeys(feed, learned) {
+  const keys = new Set()
+  for (const key of releaseGroupAliasesFor(feed?.path ?? '')) keys.add(key)
+  const leaf = String(feed?.path ?? '').split('/').pop() ?? ''
+  const leafKey = normReleaseGroup(leaf)
+  if (leafKey !== '') keys.add(leafKey)
+  for (const article of Array.isArray(feed?.articles) ? feed.articles : []) {
+    for (const group of releaseGroupCandidates(article.title)) {
+      const key = normReleaseGroup(group)
+      if (key !== '') keys.add(key)
+    }
+  }
+  for (const key of learned?.get(feed?.path) ?? []) keys.add(key)
+  return keys
+}
+
+/** Learn release-group -> feed mappings from archived downloads. */
+function learnedReleaseGroups(rows) {
+  const map = new Map()
+  for (const row of rows) {
+    if (typeof row?.name !== 'string' || typeof row?.feedPath !== 'string') continue
+    const set = map.get(row.feedPath) ?? new Set()
+    for (const group of releaseGroupCandidates(row.name)) {
+      const key = normReleaseGroup(group)
+      if (key !== '') set.add(key)
+    }
+    if (set.size > 0) map.set(row.feedPath, set)
+  }
+  return map
+}
+
+/** The release group most of the already-imported Sonarr files use. */
+function preferredReleaseGroup(files) {
+  const stats = new Map()
+  for (const file of Array.isArray(files) ? files : []) {
+    const label = typeof file?.releaseGroup === 'string' ? file.releaseGroup.trim() : ''
+    const key = normReleaseGroup(label)
+    if (key === '') continue
+    const current = stats.get(key) ?? { label, count: 0, latest: 0 }
+    current.count += 1
+    const added = Date.parse(String(file?.dateAdded ?? ''))
+    if (Number.isFinite(added) && added > current.latest) {
+      current.latest = added
+      current.label = label
+    }
+    stats.set(key, current)
+  }
+  let best = null
+  for (const entry of stats.values()) {
+    if (best === null || entry.count > best.count || (entry.count === best.count && entry.latest > best.latest)) best = entry
+  }
+  return best === null ? '' : best.label
+}
+
+/** Escape one literal for a qBittorrent regex rule. */
+function escapeRegex(value) {
+  return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Regex requiring every token of one quality/name group (qB regex mode). */
+function tokenGroupRegex(group) {
+  return String(group ?? '').split(/\s+/).filter(Boolean)
+    .map(token => `(?=[\\s\\S]*${escapeRegex(token)})`)
+    .join('')
+}
+
 /** The anime whose name occurs in a text (rule name, torrent name, tag). */
 function findAnimeByText(animeList, text) {
   const folded = looseText(text)
@@ -1776,6 +1886,20 @@ export function apply(ctx, config = {}) {
     const subscriptions = await store.subscriptions()
     const series = await ensureSonarrSeries(anime)
     const names = animeNameVariants(anime)
+    let seriesEpisodes = []
+    let seriesFiles = []
+    if (series !== null && sonarr.configured) {
+      try {
+        [seriesEpisodes, seriesFiles] = await Promise.all([
+          sonarr.episodes(series.id),
+          sonarr.episodeFiles(series.id),
+        ])
+      } catch {
+        seriesEpisodes = []
+        seriesFiles = []
+      }
+    }
+    const preferredGroup = preferredReleaseGroup(seriesFiles)
 
     let ruleName = subscriptions.find(row => row.anime_id === anime.animeId)?.rule_name ?? ''
     if (ruleName !== '' && rules[ruleName] === undefined) ruleName = ''
@@ -1821,7 +1945,19 @@ export function apply(ctx, config = {}) {
     if (matchedFeeds.length === 0) {
       throw new QbError('qb/no-match', `no subscribed feed has an article matching "${anime.titleZh}"`, undefined, { query: anime.titleZh })
     }
-    const chosen = rankFeedCandidates(matchedFeeds)[0]
+    let preferredFeeds = matchedFeeds
+    if (preferredGroup !== '') {
+      let learned = new Map()
+      try {
+        learned = learnedReleaseGroups(await store.releaseGroupFeeds())
+      } catch {
+        learned = new Map()
+      }
+      const preferredKey = normReleaseGroup(preferredGroup)
+      const sameGroup = matchedFeeds.filter(candidate => feedReleaseGroupKeys(candidate.feed, learned).has(preferredKey))
+      if (sameGroup.length > 0) preferredFeeds = sameGroup
+    }
+    const chosen = rankFeedCandidates(preferredFeeds)[0]
     const chosenHits = chosen.hits
     const matchedNames = new Set()
     for (const article of chosenHits) {
@@ -1845,13 +1981,46 @@ export function apply(ctx, config = {}) {
       .map(name => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '))
       .filter(name => name !== '')
       .map(name => composeContain(name, resolution, language)))]
-    const mustContain = groups.join('|')
     const markers = BATCH_MARKERS.filter(marker => chosenHits.some(article => foldText(article.title).includes(foldText(marker))))
+    const currentSeasonStart = (() => {
+      const parsed = Date.parse(String(anime.startDate ?? ''))
+      if (Number.isFinite(parsed)) return parsed - 24 * 60 * 60 * 1000
+      const year = Number(String(anime.season ?? '').slice(0, 4))
+      const month = Number(String(anime.season ?? '').slice(4, 6))
+      return Number.isFinite(year) && Number.isFinite(month)
+        ? Date.UTC(year, month - 1, 1) - 7 * 24 * 60 * 60 * 1000
+        : NaN
+    })()
+    const currentEpisodes = Number.isFinite(currentSeasonStart)
+      ? seriesEpisodes.filter(episode => (episode.seasonNumber ?? 0) > 0
+        && typeof episode.airDateUtc === 'string'
+        && Date.parse(episode.airDateUtc) >= currentSeasonStart)
+      : []
+    const excludedHits = chosenHits.filter((article) => {
+      const label = episodeOf(article.title)
+      const episode = findSonarrEpisode(label, currentEpisodes)
+      return episode?.hasFile === true
+    })
+    // When the chosen source has episodes Sonarr already imported, qBittorrent's
+    // token filters cannot express "except these titles". Regex mode can: keep
+    // the same token groups and reject the already-imported episode titles.
+    const useRegex = excludedHits.length > 0
+    let mustContain
+    let mustNotContain
+    if (useRegex) {
+      const alternatives = groups.map(tokenGroupRegex).filter(group => group !== '')
+      mustContain = alternatives.length === 1 ? alternatives[0] : `(?:${alternatives.join('|')})`
+      const excluded = [...new Set([...excludedHits.map(article => article.title), ...BATCH_MARKERS])]
+      mustNotContain = excluded.map(escapeRegex).join('|')
+    } else {
+      mustContain = groups.join('|')
+      mustNotContain = markers.join('|')
+    }
     const ruleList = Object.values(rules ?? {})
     const patch = {
       mustContain,
-      mustNotContain: markers.join('|'),
-      useRegex: false,
+      mustNotContain,
+      useRegex,
       affectedFeeds: [chosen.feed.url],
       savePath: mostCommonValue(ruleList.map(rule => rule?.savePath)) ?? '/Downloads',
       assignedCategory: sonarr.configured
@@ -1887,6 +2056,8 @@ export function apply(ctx, config = {}) {
       sonarr: series?.title ?? '',
       warning: series === null ? 'sonarr/not-found' : '',
       source: chosen.feed.path,
+      releaseGroup: preferredGroup,
+      excludedExisting: excludedHits.length,
       feeds: 1,
       links: rows.length,
     }
