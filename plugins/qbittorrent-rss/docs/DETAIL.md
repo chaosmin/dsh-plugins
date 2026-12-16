@@ -18,9 +18,9 @@ tool change the same server state the same way.
 
 | Tab | Operations |
 |---|---|
+| Seasonal anime (first, default tab) | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click, and open a detail view for Sonarr, qBittorrent and RSS |
 | Feeds | refresh one feed, rename or move it (a `folder/name` path moves it into that folder), delete it, add a new one |
 | Auto-download rules | enable or disable, edit, delete, see the episodes it already downloaded, re-download episodes, create a rule from just a show name (or fill it in by hand); hide disabled rules |
-| Seasonal anime | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click, and open a detail view for Sonarr, qBittorrent and RSS |
 
 Rules name their feeds by RSS URL, which is what qBittorrent stores, so the page
 resolves those URLs back to feed names for display; the rules tab searches those
@@ -175,6 +175,14 @@ profile, the first language profile, the `anime` tag, monitoring enabled and no
 automatic missing-episode search. A series is never created without a confident
 match. Without the Sonarr environment variables, rules still work but carry no
 tag, and import depends on Sonarr recognizing the release name itself.
+
+Sonarr sometimes refuses an otherwise correct release because TheXEM has an
+unverified scene mapping for that episode (`importBlocked`). Every five minutes
+the Host checks Sonarr's queue; for a single-episode blocked item whose filename
+already says `SxxEyy` and whose Sonarr-resolved series/season/episode agree, it
+issues a ManualImport command with an explicit episode id, then removes the
+stuck queue record while leaving the qBittorrent torrent in place. If the
+numbering does not agree, it leaves the item for manual review.
 
 **Hide disabled** sits beside the rules search field: one click drops every paused
 rule from the list, and the choice is remembered in this browser. When the filter

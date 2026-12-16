@@ -947,6 +947,26 @@ function createSonarrClient({ url, apiKey }) {
     async downloadClients() {
       return await request('/api/v3/downloadclient')
     },
+    /** Current download queue (blocked imports are useful to inspect). */
+    async queue() {
+      return await request('/api/v3/queue?pageSize=250&includeUnknownSeriesItems=true')
+    },
+    /** One episode by id. */
+    async episode(episodeId) {
+      return await request(`/api/v3/episode/${encodeURIComponent(String(episodeId))}`)
+    },
+    /** Start a Sonarr command such as ManualImport. */
+    async startCommand(body) {
+      return await request('/api/v3/command', { method: 'POST', body })
+    },
+    /** Poll one command. */
+    async commandStatus(id) {
+      return await request(`/api/v3/command/${encodeURIComponent(String(id))}`)
+    },
+    /** Remove one queue record without deleting the download-client item. */
+    async removeQueueItem(id) {
+      return await request(`/api/v3/queue/${encodeURIComponent(String(id))}?removeFromClient=false&blocklist=false&skipRedownload=true&changeCategory=false`, { method: 'DELETE' })
+    },
     /** Search the TVDB catalog for a name. */
     async lookup(term) {
       return await request(`/api/v3/series/lookup?term=${encodeURIComponent(term)}`)
@@ -1767,6 +1787,77 @@ export function apply(ctx, config = {}) {
     return null
   }
 
+  let blockedImportPromise = null
+  /**
+   * Sonarr refuses to import episodes whose TheXEM scene mapping is marked
+   * unverified, even when the release filename already says SxxEyy. For those
+   * single-episode cases only, import explicitly with the episode Sonarr itself
+   * identified, then clear the stuck queue record (the qBittorrent torrent stays).
+   */
+  async function repairBlockedImports() {
+    if (!sonarr.configured) return { repaired: 0 }
+    if (blockedImportPromise !== null) return await blockedImportPromise
+    blockedImportPromise = (async () => {
+      let repaired = 0
+      try {
+        const queue = await sonarr.queue()
+        const records = Array.isArray(queue?.records) ? queue.records : []
+        for (const record of records) {
+          try {
+            if (record?.trackedDownloadState !== 'importBlocked') continue
+            if (!/thexem|scene number|unverified|not been confirmed/i.test(JSON.stringify(record.statusMessages ?? []))) continue
+            if (typeof record.outputPath !== 'string' || record.outputPath === '') continue
+            const label = /^S(\d+)E(\d+)$/.exec(episodeOf(record.title) ?? '')
+            if (label === null) continue
+            const target = await sonarr.episode(record.episodeId)
+            if (target?.hasFile === true) continue
+            if (Number(label[1]) !== Number(target.seasonNumber) || Number(label[2]) !== Number(target.episodeNumber)) continue
+            const command = await sonarr.startCommand({
+              name: 'ManualImport',
+              importMode: 'copy',
+              files: [{
+                path: record.outputPath,
+                folderName: path.posix.dirname(record.outputPath),
+                seriesId: Number(record.seriesId),
+                episodeIds: [Number(record.episodeId)],
+                quality: record.quality,
+                languages: record.languages,
+                releaseGroup: releaseGroupCandidates(record.title)[0] ?? '',
+              }],
+            })
+            let completed = false
+            if (Number.isFinite(Number(command?.id))) {
+              for (let attempt = 0; attempt < 20; attempt += 1) {
+                await new Promise(resolve => setTimeout(resolve, 500))
+                const status = await sonarr.commandStatus(command.id).catch(() => null)
+                if (status?.status === 'completed') {
+                  completed = true
+                  break
+                }
+                if (status?.status === 'failed' || status?.status === 'aborted') break
+              }
+            }
+            if (!completed) {
+              const episode = await sonarr.episode(record.episodeId).catch(() => null)
+              completed = episode?.hasFile === true
+            }
+            if (!completed) continue
+            await sonarr.removeQueueItem(record.id).catch(() => {})
+            repaired += 1
+          } catch {
+            // One blocked item must not stop the rest.
+          }
+        }
+      } catch {
+        // Sonarr may be down; the next timer tries again.
+      } finally {
+        blockedImportPromise = null
+      }
+      return { repaired }
+    })()
+    return await blockedImportPromise
+  }
+
   /** Fetch one season from ACG Secrets when its row is missing or older than 12 hours. */
   async function ensureSeason(season, force = false) {
     if (!isSupportedSeason(season)) {
@@ -2392,6 +2483,21 @@ export function apply(ctx, config = {}) {
         clearInterval(timer)
       }
     }, 'qbittorrent-rss: anime background sync')
+  }
+
+  if (sonarr.configured) {
+    ctx.effect(() => {
+      let stopped = false
+      const tick = () => {
+        if (!stopped) void repairBlockedImports()
+      }
+      void tick()
+      const timer = setInterval(tick, 5 * 60 * 1000)
+      return () => {
+        stopped = true
+        clearInterval(timer)
+      }
+    }, 'qbittorrent-rss: Sonarr blocked import repair')
   }
 
   /** The page API: state, then one action per request. */

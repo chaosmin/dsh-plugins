@@ -1889,7 +1889,7 @@ window.__ModuleLoader__.load({
         const translate = typeof props.t === 'function' ? props.t : t
         const feedsState = useFeeds()
         const { state, connectionError, actionError, loading, pending, readState, run, lookup, lookupEpisodes, dismissActionError } = feedsState
-        const [tab, setTab] = useState('feeds')
+        const [tab, setTab] = useState('anime')
         const [search, setSearch] = useState('')
         const [hideDisabled, setHideDisabled] = useState(readHideDisabled)
         useEffect(() => { writeHideDisabled(hideDisabled) }, [hideDisabled])
@@ -2003,6 +2003,11 @@ window.__ModuleLoader__.load({
 
         const tabs = h('div', { className: 'qb-tabs', role: 'tablist' },
           h('button', {
+            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-anime',
+            'aria-selected': tab === 'anime',
+            onClick: () => { setTab('anime'); setSearch('') },
+          }, translate('tabs.anime')),
+          h('button', {
             type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-feeds',
             'aria-selected': tab === 'feeds',
             onClick: () => { setTab('feeds'); setSearch('') },
@@ -2013,12 +2018,7 @@ window.__ModuleLoader__.load({
             'aria-selected': tab === 'rules',
             onClick: () => { setTab('rules'); setSearch('') },
           }, translate('tabs.rules'),
-          state === null ? null : h('span', { className: 'qb-count' }, String(rules.length))),
-          h('button', {
-            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-anime',
-            'aria-selected': tab === 'anime',
-            onClick: () => { setTab('anime'); setSearch('') },
-          }, translate('tabs.anime')))
+          state === null ? null : h('span', { className: 'qb-count' }, String(rules.length))))
 
         const notices = []
         if (connectionError !== null) {
