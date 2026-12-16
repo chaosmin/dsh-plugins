@@ -106,13 +106,15 @@ anime:
 
 - **Sonarr**: the matched series, its path, imported/total episode counts and the
   regular-season episodes with air date and status (imported, missing, unaired,
-  unmonitored), plus the quality of an imported file. An anime that is subscribed
+  unmonitored), plus the quality of an imported file. Statuses are colour-coded
+  (imported green, missing red, unmonitored amber); an incomplete Sonarr count is
+  red in both the list and the detail header. An anime that is subscribed
   goes through the same lookup-and-add path as subscription creation; an
   unsubscribed one only shows what the existing Sonarr catalog already matches.
 - **qBittorrent**: live torrents (progress, state, category, tags, save path) and
   historical rows from the plugin's `downloads` table. Each labelled episode is
   mapped to its Sonarr episode so the view also says whether that episode is
-  already imported.
+  already imported (imported status green, not imported red).
 - **RSS**: the rule's watched feeds, must/must-not filters, tags and how many
   archived links / qBittorrent episodes exist.
 

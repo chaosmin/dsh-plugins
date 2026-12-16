@@ -512,6 +512,10 @@ window.__ModuleLoader__.load({
 .qb-tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:18px}
 .qb-anime-action{flex:none;display:flex;align-items:center;padding-top:2px}
 .qb-anime-rule{font-size:12px;color:var(--dsw-alias-state-success-primary)}
+.qb-badge[data-tone='ok']{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary)}
+.qb-badge[data-tone='error']{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary);font-weight:500}
+.qb-badge[data-tone='warn']{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-state-warn-primary);font-weight:500}
+.qb-badge[data-tone='info']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}
 .qb-badge-ok{color:var(--dsw-alias-state-success-primary)}
 .qb-anime-row{cursor:default}
 .qb-anime-action{gap:6px}
@@ -527,6 +531,8 @@ window.__ModuleLoader__.load({
 .qb-episode-list{display:flex;flex-direction:column;margin-top:6px}
 .qb-episode-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:0.5px solid var(--dsw-alias-border-l1);min-width:0}
 .qb-episode-row:first-child{border-top:0}
+.qb-episode-row[data-tone='error']{padding-left:8px;border-radius:6px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 6%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
+.qb-episode-row[data-tone='warn']{padding-left:8px;border-radius:6px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 6%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-warn-primary)}
 .qb-episode-label{flex:none;min-width:56px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 .qb-episode-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-primary)}
 .qb-episode-inline{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
@@ -1455,6 +1461,11 @@ window.__ModuleLoader__.load({
             files: sonarrStats.episodeFileCount ?? 0,
             aired: sonarrStats.episodeCount ?? 0,
           })
+        const sonarrTone = sonarrStats === null || sonarrStats === undefined
+          ? undefined
+          : (sonarrStats.episodeCount ?? 0) > 0 && (sonarrStats.episodeFileCount ?? 0) < (sonarrStats.episodeCount ?? 0)
+            ? 'error'
+            : (sonarrStats.episodeFileCount ?? 0) > 0 ? 'ok' : undefined
         return h('div', {
           className: 'qb-anime-row',
           role: 'listitem',
@@ -1473,9 +1484,9 @@ window.__ModuleLoader__.load({
               h('a', { href: item.siteUrl, target: '_blank', rel: 'noreferrer', title: item.titleZh }, item.titleZh),
               item.kind === 'continue'
                 ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
-                : item.kind === 'new' ? h('span', { className: 'qb-badge' }, translate('anime.new')) : null,
+                : item.kind === 'new' ? h('span', { className: 'qb-badge', 'data-tone': 'info' }, translate('anime.new')) : null,
               item.ruleName !== ''
-                ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed'))
+                ? h('span', { className: 'qb-badge', 'data-tone': 'ok' }, translate('anime.subscribed'))
                 : null),
             typeof item.titleOriginal === 'string' && item.titleOriginal !== ''
               ? h('div', { className: 'qb-anime-sub', title: item.titleOriginal }, item.titleOriginal)
@@ -1483,8 +1494,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'qb-anime-meta' },
               h('span', null, translate('anime.air', { time: formatAnimeAir(item) })),
               item.sonarrTitle !== ''
-                ? h('span', { title: item.sonarrTitle }, sonarrText)
-                : h('span', null, translate('anime.noSonarr'))),
+                ? h('span', { className: 'qb-badge', 'data-tone': sonarrTone, title: item.sonarrTitle }, sonarrText)
+                : h('span', { className: 'qb-badge', 'data-tone': 'warn' }, translate('anime.noSonarr'))),
             genres.length > 0
               ? h('div', { className: 'qb-anime-genres' },
                 genres.map(genre => h('span', { key: genre, className: 'qb-tag' }, genre)))
@@ -1570,6 +1581,12 @@ window.__ModuleLoader__.load({
           })
         const downloads = detail.qbittorrent?.downloads ?? []
         const now = Date.now()
+        const airedMissing = episodes.filter(episode => episode.hasFile !== true
+          && episode.monitored !== false
+          && (episode.airDateUtc === null || Date.parse(episode.airDateUtc) <= now)).length
+        const sonarrTone = stats === null
+          ? undefined
+          : airedMissing > 0 ? 'error' : (stats.episodeFileCount ?? 0) > 0 ? 'ok' : undefined
 
         const top = h('div', { className: 'qb-anime-detail-top' },
           back,
@@ -1602,8 +1619,8 @@ window.__ModuleLoader__.load({
                 h('a', { href: anime.siteUrl, target: '_blank', rel: 'noreferrer' }, anime.titleZh),
                 anime.kind === 'continue'
                   ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
-                  : anime.kind === 'new' ? h('span', { className: 'qb-badge' }, translate('anime.new')) : null,
-                rss.subscribed ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed')) : null),
+                  : anime.kind === 'new' ? h('span', { className: 'qb-badge', 'data-tone': 'info' }, translate('anime.new')) : null,
+                rss.subscribed ? h('span', { className: 'qb-badge', 'data-tone': 'ok' }, translate('anime.subscribed')) : null),
               typeof anime.titleOriginal === 'string' && anime.titleOriginal !== ''
                 ? h('div', { className: 'qb-anime-sub' }, anime.titleOriginal)
                 : null,
@@ -1616,7 +1633,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'qb-section' },
             h('div', { className: 'qb-section-head' },
               h('span', { className: 'qb-section-title' }, translate('anime.detailSonarr')),
-              sonarrStatsText === '' ? null : h('span', { className: 'qb-hint' }, sonarrStatsText)),
+              sonarrStatsText === '' ? null : h('span', { className: 'qb-badge', 'data-tone': sonarrTone }, sonarrStatsText)),
             !sonarr.configured
               ? h('div', { className: 'qb-hint' }, translate('anime.detailSonarrNotConfigured'))
               : !sonarr.matched
@@ -1639,9 +1656,14 @@ window.__ModuleLoader__.load({
                             : episode.monitored === false
                               ? translate('anime.episodeUnmonitored')
                               : translate('anime.episodeMissing')
+                        const tone = episode.hasFile
+                          ? 'ok'
+                          : !aired
+                            ? undefined
+                            : episode.monitored === false ? 'warn' : 'error'
                         const label = `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
                         const quality = episode.file?.quality ?? ''
-                        return h('div', { key: `episode-${episode.id}`, className: 'qb-episode-row' },
+                        return h('div', { key: `episode-${episode.id}`, className: 'qb-episode-row', 'data-tone': tone },
                           h('span', { className: 'qb-episode-label' }, label),
                           h('span', {
                             className: 'qb-episode-title',
@@ -1649,13 +1671,13 @@ window.__ModuleLoader__.load({
                           }, episode.title || '—'),
                           h('span', { className: 'qb-episode-inline' },
                             episode.airDateUtc ? formatTime(episode.airDateUtc).slice(0, 10) : ''),
-                          h('span', { className: `qb-badge${episode.hasFile ? ' qb-badge-ok' : ''}` },
+                          h('span', { className: 'qb-badge', 'data-tone': tone },
                             quality === '' ? status : `${status} · ${quality}`))
                       })))),
           h('div', { className: 'qb-section' },
             h('div', { className: 'qb-section-head' },
               h('span', { className: 'qb-section-title' }, translate('anime.detailRss')),
-              rss.subscribed ? h('span', { className: 'qb-badge qb-badge-ok' }, translate('anime.subscribed')) : null),
+              rss.subscribed ? h('span', { className: 'qb-badge', 'data-tone': 'ok' }, translate('anime.subscribed')) : null),
             !rss.subscribed || rule === null
               ? h('div', { className: 'qb-hint' }, translate('anime.detailRssNone'))
               : h('div', null,
@@ -1693,14 +1715,14 @@ window.__ModuleLoader__.load({
                   const percent = typeof row.progress === 'number' ? Math.round(row.progress * 100) : null
                   return h('div', { key: row.hash || row.name, className: 'qb-download-row' },
                     h('div', { className: 'qb-download-head' },
-                      h('span', { className: `qb-badge${row.present ? ' qb-badge-ok' : ''}` },
+                      h('span', { className: 'qb-badge', 'data-tone': row.present ? 'ok' : undefined },
                         row.present ? translate('anime.detailDownloadLive') : translate('anime.detailDownloadHistory')),
                       row.episode === null || row.episode === undefined
                         ? null
                         : h('span', { className: 'qb-episode-label' }, row.episode),
                       row.sonarrEpisode === null || row.sonarrEpisode === undefined
                         ? null
-                        : h('span', { className: `qb-badge${row.imported ? ' qb-badge-ok' : ''}` },
+                        : h('span', { className: 'qb-badge', 'data-tone': row.imported ? 'ok' : 'error' },
                           row.imported ? translate('anime.detailDownloadImported') : translate('anime.detailDownloadNotImported')),
                       h('span', { className: 'qb-download-name', title: row.name }, row.name)),
                     h('div', { className: 'qb-kv' },
