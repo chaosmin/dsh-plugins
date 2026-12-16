@@ -657,23 +657,26 @@ function matchSeriesForAnime(seriesList, anime) {
     const series = index.get(name)
     if (series !== undefined) return series
   }
-  const names = animeNameVariants(anime).map(normSeriesTitle).filter(name => name.length >= 5)
+  const names = animeNameVariants(anime).map(normSeriesTitle).filter(name => name.length >= 6)
   for (const name of names) {
     const series = index.get(name)
     if (series !== undefined) return series
   }
-  // Fallback: a catalog title that is a meaningful prefix/substring of a name
-  // (for example "SAKAMOTO DAYS" for "SAKAMOTO DAYS 坂本日常 第2季").
+  // Fallback: one catalog title is a meaningful prefix of the other name
+  // (for example "SAKAMOTO DAYS" for "SAKAMOTO DAYS 坂本日常 第2季"). A bare
+  // substring match would wrongly map "七葉樹王國的七名騎士" to "Kingdom".
   let best = null
   let bestScore = 0
   for (const series of seriesList) {
     const titles = [series?.title, ...(Array.isArray(series?.alternateTitles) ? series.alternateTitles.map(alt => alt?.title) : [])]
       .map(normSeriesTitle)
-      .filter(title => title.length >= 5)
+      .filter(title => title.length >= 6)
     for (const title of titles) {
       for (const name of names) {
-        if (!title.includes(name) && !name.includes(title)) continue
-        const score = Math.min(title.length, name.length)
+        const shorter = title.length <= name.length ? title : name
+        const longer = title.length <= name.length ? name : title
+        if (shorter.length < 6 || !longer.startsWith(shorter)) continue
+        const score = shorter.length
         if (score > bestScore) {
           best = series
           bestScore = score
@@ -1170,6 +1173,11 @@ function createConnector(options) {
 
     /** Every feed with its current articles (direct RSS, cached for a minute). */
     feeds: scanFeeds,
+
+    /** Just the feed paths and URLs from qBittorrent's RSS tree (no article fetch). */
+    feedPaths: async () => flattenFeeds(await json(RSS_ITEMS))
+      .filter(row => row.kind === 'feed' && typeof row.url === 'string' && row.url !== '')
+      .map(row => ({ path: row.path, url: row.url })),
 
     /** Raw stored auto-download rules. */
     rules: () => json(RSS_RULES),
@@ -2074,17 +2082,31 @@ export function apply(ctx, config = {}) {
     await ensureSeason(season, refresh)
     await reconcileSubscriptions()
     const store = await getStore()
+    let feedRows = []
+    try {
+      feedRows = await connector.feedPaths()
+    } catch {
+      feedRows = []
+    }
     const [items, subscriptions, rules, seriesList] = await Promise.all([
       store.animeList(season), store.subscriptions(), connector.rules(), loadSeries(),
     ])
     const byAnime = new Map(subscriptions.map(row => [row.anime_id, row.rule_name]))
     const active = new Set(Object.keys(rules ?? {}))
+    const feedNameByUrl = new Map(feedRows.map(row => [row.url, row.path]))
     return items.map((item) => {
       const subscribed = byAnime.get(item.animeId) ?? ''
+      const rule = active.has(subscribed) ? rules[subscribed] : null
       const series = matchSeriesForAnime(seriesList, item)
       return {
         ...item,
-        ruleName: active.has(subscribed) ? subscribed : '',
+        ruleName: rule === null ? '' : subscribed,
+        source: rule === null
+          ? ''
+          : (Array.isArray(rule.affectedFeeds) ? rule.affectedFeeds : [])
+            .map(url => feedNameByUrl.get(url))
+            .filter(name => typeof name === 'string' && name !== '')
+            .join('、'),
         sonarrTitle: series?.title ?? '',
         sonarrStatistics: series?.statistics ?? null,
       }

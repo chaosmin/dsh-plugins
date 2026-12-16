@@ -166,6 +166,16 @@ window.__ModuleLoader__.load({
       'anime.sonarr': 'Sonarr 已匹配',
       'anime.noSonarr': 'Sonarr 未找到',
       'anime.sonarrCount': 'Sonarr 已导入 {files}/{aired} 集',
+      'anime.searchPlaceholder': '搜索番剧名、原名、别名或题材，例如 机甲',
+      'anime.filterAll': '全部',
+      'anime.filterSubscribed': '已订阅',
+      'anime.filterMissing': '缺失集',
+      'anime.filterUnsubscribed': 'RSS未配置',
+      'anime.filterNotInSonarr': 'Sonarr未找到',
+      'anime.filterComplete': '已导入完',
+      'anime.filterEmpty': '没有符合搜索或过滤条件的番剧',
+      'anime.showingCount': '显示 {shown} / {total}',
+      'anime.source': '订阅组：{source}',
       'anime.detail': '详情',
       'anime.back': '返回新番表',
       'anime.doubleClick': '双击查看 Sonarr、下载和 RSS 详情',
@@ -353,6 +363,16 @@ window.__ModuleLoader__.load({
       'anime.sonarr': 'Matched in Sonarr',
       'anime.noSonarr': 'Not in Sonarr',
       'anime.sonarrCount': 'Sonarr {files}/{aired} episodes imported',
+      'anime.searchPlaceholder': 'Search titles, aliases, or genres, e.g. mecha',
+      'anime.filterAll': 'All',
+      'anime.filterSubscribed': 'Subscribed',
+      'anime.filterMissing': 'Missing episodes',
+      'anime.filterUnsubscribed': 'No RSS rule',
+      'anime.filterNotInSonarr': 'Not in Sonarr',
+      'anime.filterComplete': 'Fully imported',
+      'anime.filterEmpty': 'No anime matches the search or filters',
+      'anime.showingCount': 'Showing {shown} / {total}',
+      'anime.source': 'Subscription group: {source}',
       'anime.detail': 'Details',
       'anime.back': 'Back to season',
       'anime.doubleClick': 'Double-click for Sonarr, downloads and RSS details',
@@ -527,6 +547,11 @@ window.__ModuleLoader__.load({
 .qb-badge-ok{color:var(--dsw-alias-state-success-primary)}
 .qb-anime-row{cursor:default}
 .qb-anime-action{gap:6px}
+.qb-anime-toolbar{flex-wrap:wrap}
+.qb-anime-search{flex:1 1 180px;min-width:160px;max-width:340px}
+.qb-filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+.qb-filterbar .qb-filter{height:30px;padding:0 10px;border-radius:10px;font-size:12px}
+.qb-filterbar .qb-hint{margin-left:auto}
 .qb-anime-detail{display:flex;flex-direction:column;gap:14px}
 .qb-anime-detail-head{display:flex;align-items:flex-start;gap:14px}
 .qb-anime-detail-poster{width:92px;height:130px}
@@ -898,6 +923,65 @@ window.__ModuleLoader__.load({
         }
         // The failure object itself supplies placeholders such as `{rule}`.
         return t(key, error)
+      }
+
+      /** Simplified/traditional genre aliases used by the seasonal search box. */
+      const ANIME_SEARCH_ALIASES = {
+        '机甲': ['機甲', 'mecha'],
+        '機甲': ['机甲', 'mecha'],
+        '恋爱': ['戀愛', 'romance'],
+        '戀愛': ['恋爱', 'romance'],
+        '冒险': ['冒險', 'adventure'],
+        '冒險': ['冒险', 'adventure'],
+        '校园': ['校園', 'school'],
+        '校園': ['校园', 'school'],
+        '奇幻': ['fantasy'],
+        '战斗': ['戰鬥', 'action'],
+        '戰鬥': ['战斗', 'action'],
+        '日常': ['slice of life'],
+        '搞笑': ['comedy'],
+        '悬疑': ['懸疑', 'mystery'],
+        '懸疑': ['悬疑', 'mystery'],
+        '热血': ['熱血', 'action'],
+        '熱血': ['热血', 'action'],
+        '异世界': ['異世界', 'isekai'],
+        '異世界': ['异世界', 'isekai'],
+        '音乐': ['音樂', 'music'],
+        '音樂': ['音乐', 'music'],
+        '运动': ['運動', 'sports'],
+        '運動': ['运动', 'sports'],
+        '后宫': ['後宮', 'harem'],
+        '後宮': ['后宫', 'harem'],
+      }
+
+      /** Search titles, aliases and genre names (with simplified/traditional aliases). */
+      const matchesAnimeQuery = (item, rawQuery) => {
+        const query = String(rawQuery ?? '').trim().normalize('NFKC').toLowerCase()
+        if (query === '') return true
+        const text = [
+          item.titleZh, item.titleOriginal,
+          ...(Array.isArray(item.alternateNames) ? item.alternateNames : []),
+          ...(Array.isArray(item.genres) ? item.genres : []),
+          ...(Array.isArray(item.genreKeys) ? item.genreKeys : []),
+        ].filter(value => typeof value === 'string' && value !== '').join(' ').normalize('NFKC').toLowerCase()
+        return query.split(/\s+/).filter(Boolean).every((token) => {
+          const alternatives = [token, ...(ANIME_SEARCH_ALIASES[token] ?? [])]
+          return alternatives.some(alternative => text.includes(alternative))
+        })
+      }
+
+      /** The seasonal-list filter choices. */
+      const matchesAnimeFilter = (item, key) => {
+        const stats = item.sonarrStatistics
+        const aired = Number(stats?.episodeCount ?? 0)
+        const files = Number(stats?.episodeFileCount ?? 0)
+        const missing = item.sonarrTitle !== '' && stats !== null && stats !== undefined && files < aired
+        if (key === 'subscribed') return item.ruleName !== ''
+        if (key === 'unsubscribed') return item.ruleName === ''
+        if (key === 'missing') return missing
+        if (key === 'notInSonarr') return item.sonarrTitle === ''
+        if (key === 'complete') return item.sonarrTitle !== '' && stats !== null && stats !== undefined && aired > 0 && files >= aired
+        return true
       }
 
       /** Display text for an anime's broadcast slot. */
@@ -1495,6 +1579,9 @@ window.__ModuleLoader__.load({
                 : item.kind === 'new' ? h('span', { className: 'qb-badge', 'data-tone': 'info' }, translate('anime.new')) : null,
               item.ruleName !== ''
                 ? h('span', { className: 'qb-badge', 'data-tone': 'ok' }, translate('anime.subscribed'))
+                : null,
+              item.ruleName !== '' && typeof item.source === 'string' && item.source !== ''
+                ? h('span', { className: 'qb-badge', 'data-tone': 'info', title: translate('anime.source', { source: item.source }) }, item.source)
                 : null),
             typeof item.titleOriginal === 'string' && item.titleOriginal !== ''
               ? h('div', { className: 'qb-anime-sub', title: item.titleOriginal }, item.titleOriginal)
@@ -1765,6 +1852,8 @@ window.__ModuleLoader__.load({
         const [synced, setSynced] = useState(null)
         const [busyId, setBusyId] = useState('')
         const [detailId, setDetailId] = useState('')
+        const [filter, setFilter] = useState('all')
+        const [searchText, setSearchText] = useState('')
 
         const loadItems = async (code) => {
           if (code === '') return
@@ -1830,6 +1919,9 @@ window.__ModuleLoader__.load({
           void loadItems(season)
         }
 
+        const visibleItems = useMemo(() => items.filter(item =>
+          matchesAnimeFilter(item, filter) && matchesAnimeQuery(item, searchText)), [items, filter, searchText])
+
         if (detailId !== '') {
           return h(AnimeDetail, {
             t: translate,
@@ -1841,13 +1933,22 @@ window.__ModuleLoader__.load({
           })
         }
 
-        const toolbar = h('div', { className: 'qb-toolbar' },
+        const toolbar = h('div', { className: 'qb-toolbar qb-anime-toolbar' },
           h('select', {
             className: 'qb-select',
             value: season,
             'aria-label': translate('anime.season'),
             onChange: (event) => { setSeason(event.target.value); setSynced(null) },
           }, seasons.map(entry => h('option', { key: entry.code, value: entry.code }, entry.label ?? entry.code))),
+          h('div', { className: 'qb-search qb-anime-search' },
+            h(SearchGlyph),
+            h('input', {
+              type: 'search',
+              value: searchText,
+              placeholder: translate('anime.searchPlaceholder'),
+              'aria-label': translate('anime.searchPlaceholder'),
+              onChange: (event) => { setSearchText(event.target.value) },
+            })),
           h('button', {
             type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
             disabled: syncing || loading || season === '',
@@ -1858,8 +1959,26 @@ window.__ModuleLoader__.load({
             : h('span', { className: 'qb-hint' },
               translate('anime.synced', { links: synced.links ?? 0, torrents: synced.torrents ?? 0 })))
 
+        const filterChoices = [
+          ['all', 'anime.filterAll'],
+          ['subscribed', 'anime.filterSubscribed'],
+          ['missing', 'anime.filterMissing'],
+          ['unsubscribed', 'anime.filterUnsubscribed'],
+          ['notInSonarr', 'anime.filterNotInSonarr'],
+          ['complete', 'anime.filterComplete'],
+        ]
+        const filterbar = h('div', { className: 'qb-filterbar' },
+          filterChoices.map(([value, label]) => h('button', {
+            key: value, type: 'button', className: 'qb-filter',
+            'aria-pressed': filter === value,
+            onClick: () => { setFilter(value) },
+          }, translate(label))),
+          h('span', { className: 'qb-hint' },
+            translate('anime.showingCount', { shown: visibleItems.length, total: items.length })))
+
         return h('div', { className: 'qb-anime' },
           toolbar,
+          filterbar,
           error !== null
             ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
               h('span', { className: 'qb-notice-text' }, describeError(error)),
@@ -1872,8 +1991,10 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'qb-empty' }, translate('anime.loading'))
             : items.length === 0
               ? h('div', { className: 'qb-empty' }, translate('anime.empty'))
-              : h('div', { className: 'qb-anime-list', role: 'list' },
-                items.map(item => h(AnimeRow, {
+              : visibleItems.length === 0
+                ? h('div', { className: 'qb-empty' }, translate('anime.filterEmpty'))
+                : h('div', { className: 'qb-anime-list', role: 'list' },
+                  visibleItems.map(item => h(AnimeRow, {
                   key: item.animeId,
                   item,
                   t: translate,

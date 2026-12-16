@@ -18,7 +18,7 @@ tool change the same server state the same way.
 
 | Tab | Operations |
 |---|---|
-| Seasonal anime (first, default tab) | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, create an RSS subscription with one click, and open a detail view for Sonarr, qBittorrent and RSS |
+| Seasonal anime (first, default tab) | choose a season from 202610 onward, see poster, Chinese title, original title, new/sequel, air slot and genre tags, filter by subscription/Sonarr status, search titles, aliases and genres, create an RSS subscription with one click, and open a detail view for Sonarr, qBittorrent and RSS |
 | Feeds | refresh one feed, rename or move it (a `folder/name` path moves it into that folder), delete it, add a new one |
 | Auto-download rules | enable or disable, edit, delete, see the episodes it already downloaded, re-download episodes, create a rule from just a show name (or fill it in by hand); hide disabled rules |
 
@@ -115,6 +115,15 @@ every subscribed feed's current articles, then:
 If a rule already exists for the anime (stored subscription, Sonarr tag, or the
 same show key), it is adopted instead of creating a second rule, and its tag is
 added when Sonarr knows the series.
+
+### Seasonal filters and search
+
+Above the season list are status filters: all, subscribed, missing episodes,
+no RSS rule, not in Sonarr, and fully imported. The search box matches the
+Chinese title, original title, aliases, genre labels and English genre keys; it
+also understands common simplified/traditional and English genre aliases (for
+example 机甲 / 機甲 / mecha). A subscribed row shows the chosen feed name as a
+blue tag after the green subscribed badge.
 
 ### Anime detail
 
