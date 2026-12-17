@@ -975,6 +975,11 @@ function createSonarrClient({ url, apiKey }) {
     async episode(episodeId) {
       return await request(`/api/v3/episode/${encodeURIComponent(String(episodeId))}`)
     },
+    /** Manual import candidates for one download folder. */
+    async manualImportCandidates(folder) {
+      const query = new URLSearchParams({ folder: String(folder), filterExistingFiles: 'true' })
+      return await request(`/api/v3/manualimport?${query.toString()}`)
+    },
     /** Start a Sonarr command such as ManualImport. */
     async startCommand(body) {
       return await request('/api/v3/command', { method: 'POST', body })
@@ -983,9 +988,9 @@ function createSonarrClient({ url, apiKey }) {
     async commandStatus(id) {
       return await request(`/api/v3/command/${encodeURIComponent(String(id))}`)
     },
-    /** Remove one queue record without deleting the download-client item. */
-    async removeQueueItem(id) {
-      return await request(`/api/v3/queue/${encodeURIComponent(String(id))}?removeFromClient=false&blocklist=false&skipRedownload=true&changeCategory=false`, { method: 'DELETE' })
+    /** Remove one queue record, optionally removing the download-client item too. */
+    async removeQueueItem(id, removeFromClient = false) {
+      return await request(`/api/v3/queue/${encodeURIComponent(String(id))}?removeFromClient=${removeFromClient ? 'true' : 'false'}&blocklist=false&skipRedownload=true&changeCategory=false`, { method: 'DELETE' })
     },
     /** Search the TVDB catalog for a name. */
     async lookup(term) {
@@ -1840,18 +1845,56 @@ export function apply(ctx, config = {}) {
     if (blockedImportPromise !== null) return await blockedImportPromise
     blockedImportPromise = (async () => {
       let repaired = 0
+      const candidateCache = new Map()
       try {
         const queue = await sonarr.queue()
         const records = Array.isArray(queue?.records) ? queue.records : []
         for (const record of records) {
           try {
             if (record?.trackedDownloadState !== 'importBlocked') continue
-            if (!/thexem|scene number|unverified|not been confirmed/i.test(JSON.stringify(record.statusMessages ?? []))) continue
+            const messages = JSON.stringify(record.statusMessages ?? [])
+            const knownBlock = /thexem|scene number|unverified|not been confirmed/i.test(messages)
+            const parseBlock = /unable to parse download|automatic import is not possible/i.test(messages)
+            if (!knownBlock && !parseBlock) continue
             if (typeof record.outputPath !== 'string' || record.outputPath === '') continue
             const label = /^S(\d+)E(\d+)$/.exec(episodeOf(record.title) ?? '')
             if (label === null) continue
-            const target = await sonarr.episode(record.episodeId)
-            if (target?.hasFile === true) continue
+            let seriesId = Number(record.seriesId)
+            let episodeId = Number(record.episodeId)
+            let quality = record.quality
+            let languages = record.languages
+            let releaseGroup = releaseGroupCandidates(record.title)[0] ?? ''
+            if (!Number.isFinite(seriesId) || seriesId <= 0 || !Number.isFinite(episodeId) || episodeId <= 0) {
+              if (!parseBlock) continue
+              const folder = path.posix.dirname(record.outputPath)
+              let candidates = candidateCache.get(folder)
+              if (candidates === undefined) {
+                candidates = await sonarr.manualImportCandidates(folder)
+                candidateCache.set(folder, candidates)
+              }
+              const candidate = (Array.isArray(candidates) ? candidates : [])
+                .find(entry => entry?.path === record.outputPath)
+              if (candidate === undefined) continue
+              if (Array.isArray(candidate.rejections) && candidate.rejections.length > 0) continue
+              const episodes = Array.isArray(candidate.episodes) ? candidate.episodes : []
+              if (episodes.length !== 1) continue
+              seriesId = Number(episodes[0].seriesId)
+              episodeId = Number(episodes[0].id)
+              if (!Number.isFinite(seriesId) || seriesId <= 0 || !Number.isFinite(episodeId) || episodeId <= 0) continue
+              quality = candidate.quality ?? quality
+              languages = candidate.languages ?? languages
+              releaseGroup = candidate.releaseGroup ?? releaseGroup
+            }
+            const target = await sonarr.episode(episodeId)
+            if (target?.hasFile === true) {
+              // A previous ManualImport finished after our polling window; clean up its stale queue record.
+              await sonarr.removeQueueItem(record.id).catch(async () => {
+                // Import-blocked records with no series mapping can make Sonarr's ignore path fail; removing from the client clears them.
+                await sonarr.removeQueueItem(record.id, true).catch(() => {})
+              })
+              repaired += 1
+              continue
+            }
             if (Number(label[1]) !== Number(target.seasonNumber) || Number(label[2]) !== Number(target.episodeNumber)) continue
             const command = await sonarr.startCommand({
               name: 'ManualImport',
@@ -1859,16 +1902,16 @@ export function apply(ctx, config = {}) {
               files: [{
                 path: record.outputPath,
                 folderName: path.posix.dirname(record.outputPath),
-                seriesId: Number(record.seriesId),
-                episodeIds: [Number(record.episodeId)],
-                quality: record.quality,
-                languages: record.languages,
-                releaseGroup: releaseGroupCandidates(record.title)[0] ?? '',
+                seriesId,
+                episodeIds: [episodeId],
+                quality,
+                languages,
+                releaseGroup,
               }],
             })
             let completed = false
             if (Number.isFinite(Number(command?.id))) {
-              for (let attempt = 0; attempt < 20; attempt += 1) {
+              for (let attempt = 0; attempt < 60; attempt += 1) {
                 await new Promise(resolve => setTimeout(resolve, 500))
                 const status = await sonarr.commandStatus(command.id).catch(() => null)
                 if (status?.status === 'completed') {
@@ -1883,7 +1926,9 @@ export function apply(ctx, config = {}) {
               completed = episode?.hasFile === true
             }
             if (!completed) continue
-            await sonarr.removeQueueItem(record.id).catch(() => {})
+            await sonarr.removeQueueItem(record.id).catch(async () => {
+              await sonarr.removeQueueItem(record.id, true).catch(() => {})
+            })
             repaired += 1
           } catch {
             // One blocked item must not stop the rest.

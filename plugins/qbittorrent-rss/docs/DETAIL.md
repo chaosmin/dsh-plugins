@@ -190,12 +190,18 @@ match. Without the Sonarr environment variables, rules still work but carry no
 tag, and import depends on Sonarr recognizing the release name itself.
 
 Sonarr sometimes refuses an otherwise correct release because TheXEM has an
-unverified scene mapping for that episode (`importBlocked`). Every five minutes
-the Host checks Sonarr's queue; for a single-episode blocked item whose filename
-already says `SxxEyy` and whose Sonarr-resolved series/season/episode agree, it
-issues a ManualImport command with an explicit episode id, then removes the
-stuck queue record while leaving the qBittorrent torrent in place. If the
-numbering does not agree, it leaves the item for manual review.
+unverified scene mapping for that episode (`importBlocked`). Untracked
+qBittorrent downloads can also be blocked with `Unable to parse download` when
+Sonarr's release parser cannot map the title, even though Manual Import resolves
+the series and episode correctly. Every five minutes the Host checks Sonarr's
+queue; for a single-episode blocked item whose filename already says `SxxEyy`
+and whose Sonarr-resolved series/season/episode agree, it issues a ManualImport
+command with an explicit episode id. For parse failures it resolves the target
+through Sonarr's manual-import candidates when the queue record has no series
+or episode id. It then removes the stuck queue record; the qBittorrent torrent
+is normally kept, and is removed from the client only if Sonarr's normal ignore
+path fails on the malformed queue record. If the numbering does not agree, it
+leaves the item for manual review.
 
 **Hide disabled** sits beside the rules search field: one click drops every paused
 rule from the list, and the choice is remembered in this browser. When the filter

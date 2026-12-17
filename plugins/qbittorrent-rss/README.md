@@ -10,7 +10,7 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 - **新番表**：按季度（`xxxx01 / xxxx04 / xxxx07 / xxxx10`，从 `202610` 开始）展示 ACG Secrets 的番剧海报、中文名、原名、新作/续作、播出时间、分类标签；每行可以一键创建 RSS 订阅，并显示 Sonarr 已导入集数。支持按“已订阅 / 缺失集 / RSS未配置 / Sonarr未找到 / 已导入完”过滤，也支持按番剧名、原名、别名或题材搜索（常见简繁题材别名互通，例如搜“机甲”能命中“機甲/mecha”）；已订阅的行会在「已订阅」后显示订阅组的蓝色标签。
 - **番剧详情**：双击番剧行（或点行末「详情」）进入，能看到 Sonarr 的剧集/已导入状态、qBittorrent 的种子进度和历史记录、RSS 规则的监视源/过滤条件/存档情况；剧集状态用颜色区分（已导入绿色、缺失红色、未监控黄色），下载未导入或 Sonarr 集数不完整也会标红。详情里的「重新下载」沿用规则里的 Sonarr tag，下载完成后由现有重命名钩子自动导入 Sonarr；qBittorrent 区域还可以手动贴入磁力链，补下 RSS 错过的集数，并自动记录到下载/链接历史。
 - **完整链接存档**：规则匹配到的每一条文章链接都写入 MySQL（`anime_links`），不限于 qBittorrent 当前保留的文章窗口；qBittorrent 里出现过的种子和磁力链接也保存下来（`downloads`），所以老剧集也能重新下载。
-- **Sonarr 联动**：创建规则时把 Sonarr 剧集标题写入规则 tag，配合 qBittorrent 的 `On Torrent Added` 重命名钩子让 Sonarr 自动导入。Sonarr 里还没有这部剧时，会用标题查询并自动添加（需要配置 Sonarr）。如果 Sonarr 因 TheXEM 场景编号未确认而卡在 `importBlocked`，插件会每 5 分钟检查队列，在文件名 `SxxEyy` 与 Sonarr 识别到的剧集一致时用显式剧集映射完成手动导入，并清掉卡住的队列记录。
+- **Sonarr 联动**：创建规则时把 Sonarr 剧集标题写入规则 tag，配合 qBittorrent 的 `On Torrent Added` 重命名钩子让 Sonarr 自动导入。Sonarr 里还没有这部剧时，会用标题查询并自动添加（需要配置 Sonarr）。如果 Sonarr 因 TheXEM 场景编号未确认，或因文件名无法自动解析（`Unable to parse download`）而卡在 `importBlocked`，插件会每 5 分钟检查队列，在文件名 `SxxEyy` 与 Sonarr 识别到的剧集一致时用显式剧集映射完成手动导入，并清掉卡住的队列记录。
 - **保持发布组 / 只补缺失集**：Sonarr 里已有导入文件时，新订阅优先选择这些文件所用发布组对应的订阅源（例如第一季用 ANi，第二季仍优先 ANi；ANi 没有该季资源时才回退到常规排序）。已导入的集（含往季）会被排除，只下载缺失的集。字幕语言优先简体，有简体时不会同时下载繁体；只有没有简体可选时才回退到繁体。
 - **防误操作**：删除订阅源前提示有多少条规则在用它；“匹配所有文章”的规则必须手动确认才能保存；同一部番不允许建第二条订阅规则。
 - **Agent 工具** `qbittorrent_rss`：支持的操作有 `list`、`addFeed`、`removeFeed`、`refreshFeed`、`moveFeed`、`saveRule`、`setRuleEnabled`、`removeRule`、`saveCredentials`。页面和工具调用的是同一套实现。
