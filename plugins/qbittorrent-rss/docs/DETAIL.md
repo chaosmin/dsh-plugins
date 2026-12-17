@@ -147,6 +147,19 @@ anime:
   subscribed anime, a magnet input below the list adds a missed episode: it uses
   the rule's Sonarr tag, save path and category, and the magnet is stored in both
   `anime_links` and `downloads` immediately.
+
+The detail header, after **Re-download**, also offers **Manual import** and
+**Clear records** for a subscribed, Sonarr-matched anime. Manual import scans
+the download folders with Sonarr's manual-import candidates, keeps files that
+map to this series and to episodes without a file, and starts ManualImport with
+explicit series and episode ids. Clear records deletes qBittorrent tasks and
+their downloaded files when the torrent ratio is at least 1 and its Sonarr
+episode already has a file; the plugin `downloads` rows are kept and tagged
+`[已结束]` so they stay visible in the detail history. Sonarr library files are
+not deleted.
+
+Manual import repair and unrelated queue cleanup are described under Sonarr
+blocked imports.
 - **RSS**: the rule's watched feeds, must/must-not filters, tags and how many
   archived links / qBittorrent episodes exist.
 

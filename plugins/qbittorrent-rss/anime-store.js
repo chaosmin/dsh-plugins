@@ -389,6 +389,26 @@ export async function createAnimeStore(url) {
       }
     },
 
+    /** Append one tag to stored download history without touching other fields. */
+    async addDownloadTag(hashes, tag) {
+      const list = Array.isArray(hashes)
+        ? [...new Set(hashes.map(hash => String(hash ?? '').toLowerCase()).filter(hash => hash !== ''))]
+        : []
+      const value = typeof tag === 'string' ? tag.trim() : ''
+      if (list.length === 0 || value === '') return
+      const placeholders = list.map(() => '?').join(',')
+      const [rows] = await pool.query(
+        `SELECT torrent_hash, tags FROM downloads WHERE torrent_hash IN (${placeholders})`,
+        list,
+      )
+      for (const row of rows) {
+        const tags = String(row.tags ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
+        if (tags.includes(value)) continue
+        tags.push(value)
+        await pool.query('UPDATE downloads SET tags = ? WHERE torrent_hash = ?', [tags.join(','), row.torrent_hash])
+      }
+    },
+
     /** Downloads of one rule, newest first. */
     async downloadsForRule(ruleName) {
       const [rows] = await pool.query('SELECT * FROM downloads WHERE rule_name = ? ORDER BY added_on DESC', [ruleName])

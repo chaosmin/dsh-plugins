@@ -96,6 +96,17 @@ window.__ModuleLoader__.load({
       'rule.noEpisodes': '未下载任何集',
       'rule.episodesTitle': '按 qBittorrent 中现有的种子统计',
       'action.redownload': '重新下载',
+      'action.manualImport': '手动导入',
+      'action.clearRecords': '清除记录',
+      'anime.manualImporting': '导入中…',
+      'clear.title': '清除已结束的种子',
+      'clear.body': '将删除「{name}」中分享率 ≥ 1 且已成功导入 Sonarr 的 qBittorrent 任务和下载文件；插件数据库里的下载记录会保留，并给这些记录加上「[已结束]」标签。Sonarr 媒体库文件不会删除。',
+      'clear.confirm': '清除记录',
+      'clear.result': '已清除 {removed} 个种子，下载记录保留并标记 [已结束]',
+      'clear.none': '没有分享率 ≥ 1 且已导入 Sonarr 的种子。',
+      'toast.manualImported': '已手动导入 {count} 集',
+      'toast.manualImportStarted': '已开始手动导入 {count} 集，稍后刷新查看结果',
+      'anime.detailDownloadEnded': '[已结束]',
       'redownload.title': '重新下载剧集',
       'redownload.loading': '正在读取订阅源…',
       'redownload.empty': '订阅源和插件存档里都没有这部剧的可下载链接了。',
@@ -225,6 +236,10 @@ window.__ModuleLoader__.load({
       'error.badSeason': '季度参数不合法。',
       'error.notSubscribed': '这个番剧还没有 RSS 订阅规则。',
       'error.duplicateTorrent': 'qBittorrent 里已经有这个磁力链对应的种子了。',
+      'error.sonarrNotConfigured': '还没有配置 Sonarr。',
+      'error.sonarrNotFound': 'Sonarr 里还没有这部剧。',
+      'error.noImportCandidates': '没有找到可以手动导入的文件，可能已经全部导入。',
+      'error.manualImportFailed': 'Sonarr 手动导入失败，请稍后重试。',
       'count.feeds': '{count} 个订阅源',
       'count.rules': '{count} 条规则',
     }
@@ -302,6 +317,17 @@ window.__ModuleLoader__.load({
       'rule.noEpisodes': 'Nothing downloaded',
       'rule.episodesTitle': 'Counted from the torrents qBittorrent currently holds',
       'action.redownload': 'Re-download',
+      'action.manualImport': 'Manual import',
+      'action.clearRecords': 'Clear records',
+      'anime.manualImporting': 'Importing…',
+      'clear.title': 'Clear finished torrents',
+      'clear.body': 'Deletes qBittorrent tasks and downloaded files for “{name}” whose ratio is at least 1 and whose Sonarr episode is imported. The plugin database history is kept and tagged [已结束]. Sonarr library files are not deleted.',
+      'clear.confirm': 'Clear records',
+      'clear.result': 'Removed {removed} torrents; history kept and marked [已结束]',
+      'clear.none': 'No torrent has ratio ≥ 1 with an imported Sonarr episode.',
+      'toast.manualImported': 'Manually imported {count} episode(s)',
+      'toast.manualImportStarted': 'Manual import started for {count} episode(s); refresh shortly',
+      'anime.detailDownloadEnded': '[已结束]',
       'redownload.title': 'Re-download episodes',
       'redownload.loading': 'Reading the feeds…',
       'redownload.empty': 'Neither the feeds nor the plugin archive has a downloadable link for this show.',
@@ -431,6 +457,10 @@ window.__ModuleLoader__.load({
       'error.badSeason': 'The season value is not valid.',
       'error.notSubscribed': 'This anime has no RSS subscription rule yet.',
       'error.duplicateTorrent': 'qBittorrent already has the torrent for that magnet link.',
+      'error.sonarrNotConfigured': 'Sonarr is not configured.',
+      'error.sonarrNotFound': 'Sonarr does not have a matching series yet.',
+      'error.noImportCandidates': 'No matching files are waiting for manual import; they may already be imported.',
+      'error.manualImportFailed': 'Sonarr ManualImport failed; try again shortly.',
       'count.feeds': '{count} feeds',
       'count.rules': '{count} rules',
     }
@@ -450,6 +480,10 @@ window.__ModuleLoader__.load({
       'anime/not-found': 'error.not-found',
       'anime/not-subscribed': 'error.notSubscribed',
       'qb/duplicate-torrent': 'error.duplicateTorrent',
+      'sonarr/not-configured': 'error.sonarrNotConfigured',
+      'sonarr/not-found': 'error.sonarrNotFound',
+      'sonarr/no-import-candidates': 'error.noImportCandidates',
+      'sonarr/manual-import-failed': 'error.manualImportFailed',
       'qb/not-found': 'error.not-found',
       'qb/invalid-argument': 'error.invalid',
       'qb/invalid-base-url': 'error.invalid',
@@ -1248,7 +1282,7 @@ window.__ModuleLoader__.load({
                 setFailure(outcome.ok === true ? null : outcome)
                 setPending(false)
               },
-            }, h(TrashGlyph), translate('action.delete'))))
+            }, h(TrashGlyph), props.confirmLabel ?? translate('action.delete'))))
       }
 
       /**
@@ -1644,10 +1678,13 @@ window.__ModuleLoader__.load({
         const [magnet, setMagnet] = useState('')
         const [magnetBusy, setMagnetBusy] = useState(false)
         const [magnetFailure, setMagnetFailure] = useState(null)
+        const [manualBusy, setManualBusy] = useState(false)
+        const [manualFailure, setManualFailure] = useState(null)
 
         const load = async () => {
           setLoading(true)
           setError(null)
+          setManualFailure(null)
           const res = await postAction({ action: 'animeDetail', animeId })
           setLoading(false)
           if (res.ok !== true) {
@@ -1682,6 +1719,19 @@ window.__ModuleLoader__.load({
             return
           }
           setMagnet('')
+          await load()
+        }
+
+        const runManualImport = async () => {
+          if (manualBusy || detail === null) return
+          setManualBusy(true)
+          setManualFailure(null)
+          const outcome = await props.onManualImport(detail.anime.animeId)
+          setManualBusy(false)
+          if (outcome.ok !== true) {
+            setManualFailure(outcome)
+            return
+          }
           await load()
         }
 
@@ -1749,26 +1799,44 @@ window.__ModuleLoader__.load({
           h('div', { className: 'qb-hint' }, translate('anime.detailMagnetHint')),
           magnetFailure === null ? null : h(FormFailure, { failure: magnetFailure }))
 
-        const top = h('div', { className: 'qb-anime-detail-top' },
-          back,
-          refresh,
-          rss.subscribed
-            ? h('button', {
+        const topActions = rss.subscribed
+          ? [
+            h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'primary',
               disabled: busy,
               onClick: () => props.onOpenRedownload(rss.ruleName),
-            }, h(DownloadGlyph), translate('action.redownload'))
-            : h('button', {
-              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
-              disabled: busy,
-              onClick: () => { void subscribe() },
-            }, busy ? translate('anime.subscribing') : translate('anime.subscribe')))
+            }, h(DownloadGlyph), translate('action.redownload')),
+            sonarr.matched
+              ? h('button', {
+                type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
+                disabled: busy || manualBusy,
+                onClick: () => { void runManualImport() },
+              }, manualBusy ? translate('anime.manualImporting') : translate('action.manualImport'))
+              : null,
+            sonarr.matched
+              ? h('button', {
+                type: 'button', className: 'qb-btn', 'data-variant': 'danger',
+                disabled: busy || manualBusy,
+                onClick: () => props.onOpenClearRecords(detail.anime.animeId, detail.anime.titleZh),
+              }, h(TrashGlyph), translate('action.clearRecords'))
+              : null,
+          ].filter(Boolean)
+          : [h('button', {
+            type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+            disabled: busy,
+            onClick: () => { void subscribe() },
+          }, busy ? translate('anime.subscribing') : translate('anime.subscribe'))]
+        const top = h('div', { className: 'qb-anime-detail-top' }, back, refresh, ...topActions)
 
         return h('div', { className: 'qb-anime-detail' },
           top,
           error !== null
             ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
               h('span', { className: 'qb-notice-text' }, describeError(error)))
+            : null,
+          manualFailure !== null
+            ? h('div', { className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
+              h('span', { className: 'qb-notice-text' }, describeError(manualFailure)))
             : null,
           h('div', { className: 'qb-anime-detail-head' },
             h('div', { className: 'qb-anime-poster qb-anime-detail-poster' },
@@ -1879,6 +1947,8 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'qb-download-list' },
                 downloads.map((row) => {
                   const percent = typeof row.progress === 'number' ? Math.round(row.progress * 100) : null
+                  const ended = typeof row.tags === 'string'
+                    && row.tags.split(',').map(tag => tag.trim()).includes('[已结束]')
                   return h('div', { key: row.hash || row.name, className: 'qb-download-row' },
                     h('div', { className: 'qb-download-head' },
                       h('span', { className: 'qb-badge', 'data-tone': row.present ? 'ok' : undefined },
@@ -1890,6 +1960,10 @@ window.__ModuleLoader__.load({
                         ? null
                         : h('span', { className: 'qb-badge', 'data-tone': row.imported ? 'ok' : 'error' },
                           row.imported ? translate('anime.detailDownloadImported') : translate('anime.detailDownloadNotImported')),
+                      ended
+                        ? h('span', { className: 'qb-badge', 'data-tone': 'info' },
+                          translate('anime.detailDownloadEnded'))
+                        : null,
                       h('span', { className: 'qb-download-name', title: row.name }, row.name)),
                     h('div', { className: 'qb-kv' },
                       row.state ? translate('anime.detailDownloadState', { state: row.state }) : '',
@@ -1999,6 +2073,8 @@ window.__ModuleLoader__.load({
             onBack: closeDetail,
             onSubscribe: props.onSubscribe,
             onAddMagnet: props.onAddMagnet,
+            onManualImport: props.onManualImport,
+            onOpenClearRecords: props.onOpenClearRecords,
             onOpenRedownload: props.onOpenRedownload,
           })
         }
@@ -2145,6 +2221,23 @@ window.__ModuleLoader__.load({
           return outcome
         }, [run, notify])
 
+        /** Import matching files into Sonarr from the anime detail page. */
+        const manualImportAnime = useCallback(async (animeId) => {
+          const outcome = await run('manualImportAnime', { animeId }, `manual:${animeId}`)
+          if (outcome.ok === true) {
+            const result = outcome.result ?? {}
+            notify(result.completed === false ? 'toast.manualImportStarted' : 'toast.manualImported', {
+              count: result.episodes ?? result.count ?? 0,
+            })
+          }
+          return outcome
+        }, [run, notify])
+
+        /** Ask before deleting finished torrents for one anime. */
+        const openClearRecords = useCallback((animeId, title) => {
+          setDialog({ kind: 'clearRecords', animeId, title })
+        }, [])
+
         /** Open the existing redownload dialog from an anime detail page. */
         const openRedownload = useCallback((ruleName) => {
           setDialog({ kind: 'redownload', rule: { name: ruleName } })
@@ -2283,6 +2376,8 @@ window.__ModuleLoader__.load({
             t: translate,
             onSubscribe: subscribeAnime,
             onAddMagnet: addAnimeMagnet,
+            onManualImport: manualImportAnime,
+            onOpenClearRecords: openClearRecords,
             onOpenRedownload: openRedownload,
             revision: state,
           })
@@ -2373,6 +2468,27 @@ window.__ModuleLoader__.load({
                     added: outcome.result?.added ?? 0,
                     skipped: outcome.result?.skipped ?? 0,
                   })
+                }
+                return outcome
+              },
+            })
+          } else if (dialog.kind === 'clearRecords') {
+            dialogNode = h(ConfirmModal, {
+              t: translate, busy,
+              title: translate('clear.title'),
+              body: translate('clear.body', { name: dialog.title }),
+              confirmLabel: translate('clear.confirm'),
+              onClose: closeDialog,
+              onSubmit: async () => {
+                const outcome = await run('clearAnimeRecords', { animeId: dialog.animeId }, `clear:${dialog.animeId}`)
+                if (outcome.ok === true) {
+                  closeDialog()
+                  const removed = outcome.result?.removed ?? 0
+                  if (removed > 0) {
+                    notify('clear.result', { removed, skipped: outcome.result?.skipped ?? 0 })
+                  } else {
+                    notify('clear.none')
+                  }
                 }
                 return outcome
               },

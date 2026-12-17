@@ -1386,6 +1386,20 @@ function createConnector(options) {
       return { added, skipped, requested: rows.length }
     },
 
+    /** Delete torrents, optionally deleting their downloaded files too. */
+    async deleteTorrents(hashes, deleteFiles = true) {
+      const list = Array.isArray(hashes)
+        ? [...new Set(hashes.map(hash => String(hash ?? '').trim()).filter(hash => hash !== ''))]
+        : []
+      if (list.length === 0) return { deleted: 0 }
+      const response = await send('/api/v2/torrents/delete', {
+        method: 'POST',
+        form: { hashes: list.join('|'), deleteFiles: deleteFiles === true ? 'true' : 'false' },
+      })
+      if (!response.ok) throw await failure('/api/v2/torrents/delete', response)
+      return { deleted: list.length }
+    },
+
     /** Add one manual magnet link with explicit qBittorrent parameters. */
     async addMagnet(magnet, options = {}) {
       const trimmed = String(magnet ?? '').trim()
@@ -1722,6 +1736,8 @@ export function apply(ctx, config = {}) {
     },
     subscribeAnime: async request => subscribeAnime(request.animeId),
     addMagnet: async request => addManualMagnet(request.animeId, request.magnet),
+    manualImportAnime: async request => manualImportAnime(request.animeId),
+    clearAnimeRecords: async request => clearEndedDownloads(request.animeId),
   }
 
   /** Failure envelope shared by both callers. */
@@ -2368,6 +2384,167 @@ export function apply(ctx, config = {}) {
       feeds: 1,
       links: rows.length,
     }
+  }
+
+  /**
+   * Use Sonarr's ManualImport to pull matching files from the download folders
+   * into the library, using explicit episode ids. This is the same rescue path
+   * used for queue items that Sonarr cannot parse automatically.
+   */
+  async function manualImportAnime(animeId) {
+    const store = await getStore()
+    const anime = await store.animeById(String(animeId ?? ''))
+    if (anime === undefined) throw new QbError('anime/not-found', `no anime with id ${String(animeId)}`)
+    if (!sonarr.configured) throw new QbError('sonarr/not-configured', 'Sonarr URL/API key is not configured')
+    const [rules, subscriptions] = await Promise.all([connector.rules(), store.subscriptions()])
+    const ruleName = subscriptions.find(row => row.anime_id === anime.animeId)?.rule_name ?? ''
+    const rule = ruleName !== '' ? rules[ruleName] : null
+    if (rule === undefined || rule === null) throw new QbError('anime/not-subscribed', 'this anime has no RSS subscription rule yet')
+    const series = await ensureSonarrSeries(anime)
+    if (series === null) throw new QbError('sonarr/not-found', 'no matching Sonarr series')
+    const live = await connector.torrents().catch(() => [])
+    const owned = (Array.isArray(live) ? live : []).filter(torrent => ruleOwnsTorrent(rule, torrent))
+    const ownedPaths = new Set()
+    const incompletePaths = new Set()
+    for (const torrent of owned) {
+      const contentPath = typeof torrent?.content_path === 'string' ? torrent.content_path : ''
+      if (contentPath === '') continue
+      ownedPaths.add(contentPath)
+      if (typeof torrent?.progress === 'number' && torrent.progress < 1) incompletePaths.add(contentPath)
+    }
+    const folders = new Set()
+    if (typeof rule.savePath === 'string' && rule.savePath !== '') folders.add(rule.savePath)
+    for (const torrent of owned) {
+      if (typeof torrent?.save_path === 'string' && torrent.save_path !== '') folders.add(torrent.save_path)
+    }
+    if (folders.size === 0) folders.add('/Downloads')
+    const candidates = []
+    const seen = new Set()
+    for (const folder of folders) {
+      let list = []
+      try {
+        list = await sonarr.manualImportCandidates(folder)
+      } catch {
+        list = []
+      }
+      for (const candidate of Array.isArray(list) ? list : []) {
+        if (typeof candidate?.path !== 'string' || candidate.path === '' || seen.has(candidate.path)) continue
+        seen.add(candidate.path)
+        if (Array.isArray(candidate.rejections) && candidate.rejections.length > 0) continue
+        if ([...incompletePaths].some(prefix => candidate.path === prefix || candidate.path.startsWith(`${prefix}/`))) continue
+        const episodes = Array.isArray(candidate.episodes) ? candidate.episodes : []
+        const target = episodes.filter(episode => Number(episode?.seriesId) === Number(series.id) && episode.hasFile !== true)
+        if (target.length === 0) continue
+        const ownedFile = [...ownedPaths].some(prefix => candidate.path === prefix || candidate.path.startsWith(`${prefix}/`))
+        candidates.push({ candidate, target, ownedFile })
+      }
+    }
+    candidates.sort((left, right) => Number(right.ownedFile) - Number(left.ownedFile))
+    const chosen = new Set()
+    const files = []
+    let episodeCount = 0
+    for (const entry of candidates) {
+      const pending = entry.target.filter(episode => !chosen.has(Number(episode.id)))
+      if (pending.length === 0) continue
+      for (const episode of pending) chosen.add(Number(episode.id))
+      episodeCount += pending.length
+      files.push({
+        path: entry.candidate.path,
+        folderName: path.posix.dirname(entry.candidate.path),
+        seriesId: Number(series.id),
+        episodeIds: pending.map(episode => Number(episode.id)),
+        quality: entry.candidate.quality,
+        languages: entry.candidate.languages,
+        releaseGroup: entry.candidate.releaseGroup ?? '',
+      })
+    }
+    if (files.length === 0) throw new QbError('sonarr/no-import-candidates', 'no matching files are waiting for manual import')
+    const command = await sonarr.startCommand({ name: 'ManualImport', importMode: 'copy', files })
+    let completed = false
+    let failed = false
+    if (Number.isFinite(Number(command?.id))) {
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 500))
+        const status = await sonarr.commandStatus(command.id).catch(() => null)
+        if (status?.status === 'completed') {
+          completed = true
+          break
+        }
+        if (status?.status === 'failed' || status?.status === 'aborted') {
+          failed = true
+          break
+        }
+      }
+    }
+    if (failed) throw new QbError('sonarr/manual-import-failed', 'Sonarr ManualImport failed')
+    if (completed) {
+      const paths = new Set(files.map(file => file.path))
+      const queue = await sonarr.queue().catch(() => null)
+      for (const record of Array.isArray(queue?.records) ? queue.records : []) {
+        if (!paths.has(record.outputPath)) continue
+        await sonarr.removeQueueItem(record.id).catch(async () => {
+          await sonarr.removeQueueItem(record.id, true).catch(() => {})
+        })
+      }
+    }
+    return { count: files.length, episodes: episodeCount, completed, commandId: command?.id ?? null }
+  }
+
+  /**
+   * Delete qBittorrent torrents that already reached ratio 1 and whose Sonarr
+   * episode has a file. The plugin history is kept and tagged [已结束].
+   */
+  async function clearEndedDownloads(animeId) {
+    const store = await getStore()
+    const anime = await store.animeById(String(animeId ?? ''))
+    if (anime === undefined) throw new QbError('anime/not-found', `no anime with id ${String(animeId)}`)
+    if (!sonarr.configured) throw new QbError('sonarr/not-configured', 'Sonarr URL/API key is not configured')
+    const [rules, subscriptions] = await Promise.all([connector.rules(), store.subscriptions()])
+    const ruleName = subscriptions.find(row => row.anime_id === anime.animeId)?.rule_name ?? ''
+    const rule = ruleName !== '' ? rules[ruleName] : null
+    if (rule === undefined || rule === null) throw new QbError('anime/not-subscribed', 'this anime has no RSS subscription rule yet')
+    const series = await ensureSonarrSeries(anime)
+    if (series === null) throw new QbError('sonarr/not-found', 'no matching Sonarr series')
+    const [episodes, live] = await Promise.all([
+      sonarr.episodes(series.id),
+      connector.torrents().catch(() => []),
+    ])
+    const owned = (Array.isArray(live) ? live : []).filter(torrent => ruleOwnsTorrent(rule, torrent))
+    const eligible = new Map()
+    let skipped = 0
+    for (const torrent of owned) {
+      const hash = String(torrent?.hash ?? torrent?.infohash_v1 ?? '').toLowerCase()
+      const ratio = typeof torrent?.ratio === 'number' ? torrent.ratio : Number(torrent?.ratio ?? 0)
+      const label = episodeOf(torrent?.name ?? '') ?? null
+      const episode = findSonarrEpisode(label, Array.isArray(episodes) ? episodes : [])
+      const complete = typeof torrent?.progress !== 'number' || torrent.progress >= 1
+      if (hash === '' || !Number.isFinite(ratio) || ratio < 1 || !complete || episode === null || episode.hasFile !== true) {
+        skipped += 1
+        continue
+      }
+      if (!eligible.has(hash)) eligible.set(hash, torrent)
+    }
+    if (eligible.size === 0) return { removed: 0, skipped }
+    // Keep the download history even if the periodic sync has not written it yet.
+    await store.upsertDownloads([...eligible.values()].map((torrent) => ({
+      torrentHash: String(torrent.hash ?? torrent.infohash_v1 ?? '').toLowerCase(),
+      animeId: anime.animeId,
+      ruleName,
+      name: torrent.name ?? '',
+      magnetUri: torrent.magnet_uri ?? null,
+      infoHash: torrent.infohash_v1 ?? null,
+      episode: episodeOf(torrent.name ?? '') ?? null,
+      savePath: torrent.save_path ?? null,
+      category: torrent.category ?? null,
+      tags: torrent.tags ?? null,
+      state: torrent.state ?? null,
+      addedOn: torrent.added_on ?? null,
+      completionOn: torrent.completion_on ?? null,
+    })))
+    const hashes = [...eligible.keys()]
+    await connector.deleteTorrents(hashes, true)
+    await store.addDownloadTag(hashes, '[已结束]')
+    return { removed: hashes.length, skipped }
   }
 
   /** Add one magnet to qBittorrent for a subscribed anime and archive the link. */
