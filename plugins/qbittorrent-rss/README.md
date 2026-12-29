@@ -58,19 +58,22 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 
 ### qBittorrent 地址
 
-在 profile 的补丁层 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里覆盖（这个文件只在本机，不会进仓库）：
+在插件页面的「连接设置」里填写 qBittorrent Web UI 地址并保存即可，不需要改 DSH profile。地址存在 DSH 凭据库的插件设置记录（`qbittorrent-rss/settings`），插件启动时优先读取它。
+
+如果插件设置里还没有地址，会依次使用 profile 补丁里的 `baseUrl`、环境变量 `QBT_BASE_URL`、`http://localhost:8080` 作为首次回退，并自动写入插件设置；之后改地址只需在插件页面里改。
+
+`requestTimeoutMs` 仍可通过 profile 补丁设置（可省略）：
 
 ```yaml
 - id: qbittorrent-rss
   name: '@local/qbittorrent-rss'
   config:
-    baseUrl: 'http://<qbittorrent-host>:<port>'   # Web UI 根地址，末尾不带 /
-    requestTimeoutMs: 12000                        # 单次请求超时，可省略
+    requestTimeoutMs: 12000
 ```
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `baseUrl` | 环境变量 `QBT_BASE_URL`，没有则 `http://localhost:8080` | qBittorrent Web UI 地址 |
+| `baseUrl` | 插件设置优先；首次回退为 `QBT_BASE_URL` / `http://localhost:8080` | qBittorrent Web UI 地址，可在插件中修改 |
 | `requestTimeoutMs` | `12000` | 单次请求超时（毫秒） |
 
 ### MySQL（新番表 / 链接存档）

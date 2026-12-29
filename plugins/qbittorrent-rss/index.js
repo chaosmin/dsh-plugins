@@ -67,6 +67,9 @@ const API_ROOT = `${ROUTE_ROOT}/api`
 /** Credential record holding the optional Web UI login (`<scope>/<id>`). */
 const CREDENTIAL_KEY = 'qbittorrent-rss/webui'
 
+/** Credential record holding the qBittorrent address configured from the plugin page. */
+const SETTINGS_KEY = 'qbittorrent-rss/settings'
+
 /** A request body above this many bytes is refused unread. */
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -1019,10 +1022,40 @@ function createSonarrClient({ url, apiKey }) {
 
 /** The qBittorrent Web API client: cookie handling, optional login, one error vocabulary. */
 function createConnector(options) {
-  const baseUrl = normalizeBaseUrl(options.baseUrl)
+  let baseUrl = normalizeBaseUrl(options.baseUrl)
+  let settingsReady = null
   const timeoutMs = timeoutOf(options.timeoutMs)
   /** The Web UI session cookie, refreshed from every response. */
   let cookie = null
+
+  /** Overlay the address saved from the plugin page over the profile/env fallback. */
+  async function ensureSettings() {
+    if (settingsReady === null) {
+      settingsReady = (async () => {
+        if (typeof options.readSettings !== 'function') return
+        try {
+          const record = await options.readSettings()
+          const payload = record?.kind === 'grant' && record.payload !== null && typeof record.payload === 'object'
+            ? record.payload
+            : null
+          if (typeof payload?.baseUrl === 'string' && payload.baseUrl.trim() !== '') {
+            baseUrl = normalizeBaseUrl(payload.baseUrl)
+            cookie = null
+          } else if (typeof options.writeSettings === 'function') {
+            // Seed plugin-owned settings once so the profile/env address is only a first-run fallback.
+            try {
+              await options.writeSettings({ baseUrl })
+            } catch {
+              // No credential store: the fallback still works for this run.
+            }
+          }
+        } catch {
+          // Keep the configured fallback when stored settings cannot be read.
+        }
+      })()
+    }
+    await settingsReady
+  }
 
   /** Read the optional stored login, if the profile has a credentials service. */
   async function login() {
@@ -1051,6 +1084,7 @@ function createConnector(options) {
 
   /** One round trip, bounded by the configured timeout and carrying the session cookie. */
   async function send(pathname, request) {
+    await ensureSettings()
     const url = `${baseUrl}${pathname}`
     const headers = { accept: 'application/json' }
     if (cookie !== null) headers.cookie = cookie
@@ -1191,7 +1225,28 @@ function createConnector(options) {
   }
 
   return {
-    baseUrl,
+    get baseUrl() { return baseUrl },
+
+    /** The effective address, including a value saved from the plugin page. */
+    async currentBaseUrl() {
+      await ensureSettings()
+      return baseUrl
+    },
+
+    /** Save a new qBittorrent address in plugin-owned settings. */
+    async saveBaseUrl(value) {
+      const text = String(value ?? '').trim()
+      if (text === '') throw new QbError('qb/invalid-base-url', 'baseUrl must not be empty')
+      const next = normalizeBaseUrl(text)
+      if (typeof options.writeSettings !== 'function') throw new QbError('qb/settings-unavailable', 'this profile has no credential store to save plugin settings in')
+      await options.writeSettings({ baseUrl: next })
+      baseUrl = next
+      settingsReady = Promise.resolve()
+      cookie = null
+      scan = null
+      scannedAt = 0
+      return next
+    },
 
     /** Every feed with its current articles (direct RSS, cached for a minute). */
     feeds: scanFeeds,
@@ -1640,6 +1695,18 @@ export function apply(ctx, config = {}) {
     if (credentials === undefined) return
     await credentials.deleteRecord(CREDENTIAL_KEY)
   }
+  const readSettings = async () => {
+    if (credentials === undefined) return undefined
+    try {
+      return await credentials.readRecord(SETTINGS_KEY)
+    } catch {
+      return undefined
+    }
+  }
+  const writeSettings = async (payload) => {
+    if (credentials === undefined) throw new QbError('qb/settings-unavailable', 'this profile has no credential store to save plugin settings in')
+    await credentials.modifyRecord(SETTINGS_KEY, async () => ({ kind: 'grant', payload }))
+  }
 
   const mysqlUrl = (typeof config?.mysqlUrl === 'string' && config.mysqlUrl.trim() !== '')
     ? config.mysqlUrl.trim()
@@ -1677,6 +1744,8 @@ export function apply(ctx, config = {}) {
     readCredential,
     writeCredential,
     clearCredential,
+    readSettings,
+    writeSettings,
     externalLinksForRule: async (ruleName) => {
       if (mysqlUrl === '') return []
       try {
@@ -1738,6 +1807,7 @@ export function apply(ctx, config = {}) {
     addMagnet: async request => addManualMagnet(request.animeId, request.magnet),
     manualImportAnime: async request => manualImportAnime(request.animeId),
     clearAnimeRecords: async request => clearEndedDownloads(request.animeId),
+    saveBaseUrl: async request => ({ baseUrl: await connector.saveBaseUrl(request.baseUrl) }),
   }
 
   /** Failure envelope shared by both callers. */
@@ -2912,6 +2982,22 @@ export function apply(ctx, config = {}) {
           payload = JSON.parse(text)
         } catch {
           sendJson(response, 400, { ok: false, code: 'request/body', message: 'the request body must be JSON' })
+          return
+        }
+        if (payload?.action === 'connectionSettings') {
+          try {
+            const login = await connector.credentials()
+            sendJson(response, 200, {
+              ok: true,
+              settings: {
+                baseUrl: await connector.currentBaseUrl(),
+                username: login.username,
+                credentialsConfigured: login.configured,
+              },
+            })
+          } catch (error) {
+            sendJson(response, 200, asFailure(error))
+          }
           return
         }
         if (payload?.action === 'animeSeasons') {

@@ -245,20 +245,23 @@ Two guards protect the destructive and the over-broad cases:
 ## Configuration
 
 The bundle ships its row in this directory's `cordis.patch.yml` with a placeholder
-address. Do not edit it; override the address in your profile's own patch layer
-(`~/.dsh/profiles/<profile>/cordis.patch.yml`), which never enters this repository:
+address. Set it from the plugin page's **Connection settings** dialog; it is
+kept in the DSH credential store as the plugin setting `qbittorrent-rss/settings`
+and is read before the profile/env fallback at startup. The profile's patch
+layer (`~/.dsh/profiles/<profile>/cordis.patch.yml`) is only a first-run
+fallback, and is migrated into plugin settings on the first qBittorrent request:
 
 ```yaml
 - id: qbittorrent-rss
   name: '@local/qbittorrent-rss'
   config:
-    baseUrl: 'http://<qbittorrent-host>:<port>'
-    requestTimeoutMs: 12000
+    requestTimeoutMs: 12000   # optional; baseUrl can still be used as a fallback
 ```
 
 - `baseUrl` — Web UI root of the qBittorrent instance, without a trailing slash.
-  Fallback order: this row, the `QBT_BASE_URL` environment variable, then
-  `http://localhost:8080`.
+  The plugin page setting wins; the first-run fallback order is this row, the
+  `QBT_BASE_URL` environment variable, then `http://localhost:8080`, and that
+  fallback is saved into plugin settings once.
 - `requestTimeoutMs` — one round trip's budget, default 12000.
 
 Two more settings are read from the environment (or a repo-root / plugin `.env`,
@@ -267,8 +270,8 @@ never committed; see `.env.example`):
 `QBT_RSS_SONARR_URL` + `QBT_RSS_SONARR_API_KEY` for tags and lookup. Optional
 `mysqlUrl`, `sonarrUrl` and `sonarrApiKey` fields in the row override them.
 
-After editing, turn the plugin off and on in **Settings → Plugins**, or restart
-DSH: the connector reads its address when the row starts.
+Changing the address from the plugin page takes effect immediately; no profile
+edit or plugin restart is needed.
 
 ## Sign-in
 

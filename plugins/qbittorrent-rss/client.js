@@ -40,8 +40,9 @@ window.__ModuleLoader__.load({
       'action.rename': '重命名',
       'action.edit': '编辑',
       'action.retry': '重试',
-      'action.connection': '登录设置',
+      'action.connection': '连接设置',
       'action.clearLogin': '清除登录',
+      'action.saveAddress': '保存地址',
       'action.dismiss': '忽略',
       'search.feeds': '搜索订阅源',
       'search.rules': '搜索规则名称、关键词或订阅源',
@@ -61,6 +62,8 @@ window.__ModuleLoader__.load({
       'field.mustNotContain': '不能包含',
       'field.savePath': '保存路径',
       'field.category': '分类',
+      'field.baseUrl': 'qBittorrent 地址',
+      'field.baseUrlHint': '例如 http://qbittorrent:8080（末尾不带 /）',
       'field.username': '用户名',
       'field.password': '密码',
       'field.enabled': '启用这条规则',
@@ -137,8 +140,8 @@ window.__ModuleLoader__.load({
       'rule.guard.title': '这条规则会匹配所有新文章',
       'rule.guard.body': '「必须包含」和「不能包含」都为空时，qBittorrent 会把所选订阅源的每一篇新文章都加入下载。',
       'rule.guard.confirm': '我明白，仍要这样保存',
-      'login.title': 'qBittorrent Web UI 登录',
-      'login.hint': '只有当这个地址不在免认证网段时才需要填写。密码保存在 DSH 凭据库中，不写入配置文件。',
+      'login.title': 'qBittorrent 连接设置',
+      'login.hint': 'qBittorrent 地址保存在插件设置里，不需要修改 DSH profile；Web UI 登录信息保存在 DSH 凭据库。',
       'toast.added': '已添加订阅',
       'toast.removed': '已删除',
       'toast.refreshed': '已开始刷新订阅',
@@ -149,6 +152,7 @@ window.__ModuleLoader__.load({
       'toast.ruleRemoved': '规则已删除',
       'toast.loginSaved': '登录信息已保存',
       'toast.loginCleared': '登录信息已清除',
+      'toast.baseUrlSaved': 'qBittorrent 地址已保存',
       'error.unreachable': '无法连接 qBittorrent，请确认地址和服务状态。',
       'error.timeout': 'qBittorrent 没有在规定时间内响应。',
       'error.unauthorized': 'qBittorrent 需要登录，请用「登录设置」填写用户名和密码。',
@@ -158,6 +162,8 @@ window.__ModuleLoader__.load({
       'error.no-match': '所有订阅源里都没有找到包含「{query}」的文章。请检查番剧名，或先在 qBittorrent 里刷新订阅源。',
       'error.not-found': '这条订阅或规则已经不存在，请刷新列表。',
       'error.invalid': '输入的内容不符合要求。',
+      'error.invalidBaseUrl': 'qBittorrent 地址格式不对，请填写 http:// 或 https:// 开头的完整地址。',
+      'error.settingsUnavailable': '当前环境没有可用的凭据存储，无法保存插件设置。',
       'error.transport': '与 DSH 的连接中断，请重试。',
       'error.generic': '操作失败。',
       'error.detail': '详情：{message}',
@@ -261,8 +267,9 @@ window.__ModuleLoader__.load({
       'action.rename': 'Rename',
       'action.edit': 'Edit',
       'action.retry': 'Retry',
-      'action.connection': 'Sign-in',
+      'action.connection': 'Connection',
       'action.clearLogin': 'Clear sign-in',
+      'action.saveAddress': 'Save address',
       'action.dismiss': 'Dismiss',
       'search.feeds': 'Search feeds',
       'search.rules': 'Search rule names, filters, or feeds',
@@ -282,6 +289,8 @@ window.__ModuleLoader__.load({
       'field.mustNotContain': 'Must not contain',
       'field.savePath': 'Save path',
       'field.category': 'Category',
+      'field.baseUrl': 'qBittorrent address',
+      'field.baseUrlHint': 'For example http://qbittorrent:8080 (no trailing slash)',
       'field.username': 'User name',
       'field.password': 'Password',
       'field.enabled': 'Enable this rule',
@@ -358,8 +367,8 @@ window.__ModuleLoader__.load({
       'rule.guard.title': 'This rule would match every new article',
       'rule.guard.body': 'With both filters empty, qBittorrent downloads every new article of the selected feeds.',
       'rule.guard.confirm': 'I understand, save it anyway',
-      'login.title': 'qBittorrent Web UI sign-in',
-      'login.hint': 'Needed only when this address is outside the no-auth subnet. The password is stored in the DSH credential store, never in configuration.',
+      'login.title': 'qBittorrent connection settings',
+      'login.hint': 'The qBittorrent address is stored in plugin settings, not the DSH profile; Web UI sign-in is stored in the DSH credential store.',
       'toast.added': 'Feed added',
       'toast.removed': 'Deleted',
       'toast.refreshed': 'Feed refresh started',
@@ -370,6 +379,7 @@ window.__ModuleLoader__.load({
       'toast.ruleRemoved': 'Rule deleted',
       'toast.loginSaved': 'Sign-in saved',
       'toast.loginCleared': 'Sign-in cleared',
+      'toast.baseUrlSaved': 'qBittorrent address saved',
       'error.unreachable': 'Cannot reach qBittorrent. Check the address and that it is running.',
       'error.timeout': 'qBittorrent did not answer in time.',
       'error.unauthorized': 'qBittorrent requires a sign-in. Use Sign-in to add a user name and password.',
@@ -379,6 +389,8 @@ window.__ModuleLoader__.load({
       'error.no-match': 'No subscribed feed has an article for "{query}". Check the name, or refresh the feeds in qBittorrent first.',
       'error.not-found': 'This feed or rule no longer exists. Reload the list.',
       'error.invalid': 'The input is not valid.',
+      'error.invalidBaseUrl': 'The qBittorrent address is not a valid http:// or https:// URL.',
+      'error.settingsUnavailable': 'No credential store is available to save plugin settings.',
       'error.transport': 'Lost the connection to DSH. Try again.',
       'error.generic': 'The operation failed.',
       'error.detail': 'Details: {message}',
@@ -480,13 +492,14 @@ window.__ModuleLoader__.load({
       'anime/not-found': 'error.not-found',
       'anime/not-subscribed': 'error.notSubscribed',
       'qb/duplicate-torrent': 'error.duplicateTorrent',
+      'qb/invalid-base-url': 'error.invalidBaseUrl',
+      'qb/settings-unavailable': 'error.settingsUnavailable',
       'sonarr/not-configured': 'error.sonarrNotConfigured',
       'sonarr/not-found': 'error.sonarrNotFound',
       'sonarr/no-import-candidates': 'error.noImportCandidates',
       'sonarr/manual-import-failed': 'error.manualImportFailed',
       'qb/not-found': 'error.not-found',
       'qb/invalid-argument': 'error.invalid',
-      'qb/invalid-base-url': 'error.invalid',
       'qb/credentials-unavailable': 'error.generic',
       'request/internal': 'error.generic',
       'error.partial': 'error.partial',
@@ -1554,11 +1567,30 @@ window.__ModuleLoader__.load({
 
       /** Store or clear the optional Web UI login. */
       function LoginModal(props) {
-        const { t: translate, state } = props
-        const [username, setUsername] = useState(state?.username ?? '')
+        const { t: translate, state, connection } = props
+        const initialBaseUrl = connection?.baseUrl ?? state?.baseUrl ?? ''
+        const [address, setAddress] = useState(initialBaseUrl)
+        const [username, setUsername] = useState(connection?.username ?? state?.username ?? '')
         const [password, setPassword] = useState('')
         const [pending, setPending] = useState(false)
         const [failure, setFailure] = useState(null)
+        const credentialsConfigured = connection?.credentialsConfigured ?? state?.credentialsConfigured ?? false
+        const saveAddress = async () => {
+          if (pending || props.busy || address.trim() === '') return
+          setPending(true)
+          const outcome = await props.onSaveBaseUrl(address.trim())
+          setPending(false)
+          if (outcome.ok !== true) {
+            setFailure(outcome)
+            return
+          }
+          if (outcome.warning !== undefined && outcome.warning !== null) {
+            setFailure(outcome.warning)
+            return
+          }
+          setFailure(null)
+          props.onClose()
+        }
         const submit = async () => {
           if (pending || props.busy) return
           setPending(true)
@@ -1575,7 +1607,19 @@ window.__ModuleLoader__.load({
         return h(Modal, { title: translate('login.title'), closeLabel: translate('action.close'), onClose: props.onClose },
           h('p', { className: 'qb-hint', style: { margin: 0 } }, translate('login.hint')),
           h('div', { className: 'qb-hint' },
-            `${state?.baseUrl ?? ''} · ${state?.credentialsConfigured ? translate('conn.loginConfigured') : translate('conn.loginMissing')}`),
+            `${initialBaseUrl || translate('conn.idle')} · ${credentialsConfigured ? translate('conn.loginConfigured') : translate('conn.loginMissing')}`),
+          h(Field, {
+            id: 'qb-login-url', label: translate('field.baseUrl'), value: address,
+            placeholder: 'http://qbittorrent:8080', autoComplete: 'url',
+            hint: translate('field.baseUrlHint'),
+            onChange: setAddress, onSubmit: () => { void saveAddress() },
+          }),
+          h('div', { className: 'qb-modal-actions' },
+            h('button', {
+              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+              disabled: pending || props.busy || address.trim() === '' || address.trim() === initialBaseUrl,
+              onClick: () => { void saveAddress() },
+            }, translate('action.saveAddress'))),
           h(Field, {
             id: 'qb-login-user', label: translate('field.username'), value: username,
             autoComplete: 'username',
@@ -1590,7 +1634,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'qb-modal-actions' },
             h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'danger',
-              disabled: pending || props.busy || !state?.credentialsConfigured,
+              disabled: pending || props.busy || !credentialsConfigured,
               onClick: () => { void clear() },
             }, translate('action.clearLogin')),
             h('button', { type: 'button', className: 'qb-btn', onClick: props.onClose }, translate('action.cancel')),
@@ -2162,6 +2206,14 @@ window.__ModuleLoader__.load({
         useEffect(() => { writeHideDisabled(hideDisabled) }, [hideDisabled])
         const [dialog, setDialog] = useState(null)
         const [toast, notify] = useToast()
+        const [connectionSettings, setConnectionSettings] = useState(null)
+        const readConnectionSettings = useCallback(async () => {
+          const res = await postAction({ action: 'connectionSettings' })
+          if (res.ok !== true) return null
+          setConnectionSettings(res.settings ?? null)
+          return res.settings ?? null
+        }, [])
+        useEffect(() => { void readConnectionSettings() }, [readConnectionSettings])
 
         const feeds = state?.feeds ?? []
         const rules = state?.rules ?? []
@@ -2195,6 +2247,23 @@ window.__ModuleLoader__.load({
           }
           return outcome
         }, [run, closeDialog, notify])
+
+        /** Save the qBittorrent address from the plugin connection dialog. */
+        const saveBaseUrl = useCallback(async (baseUrl) => {
+          const outcome = await run('saveBaseUrl', { baseUrl }, 'baseUrl')
+          if (outcome.ok === true) {
+            const next = outcome.result?.baseUrl ?? baseUrl
+            setConnectionSettings(previous => ({ ...(previous ?? {}), baseUrl: next }))
+            if (outcome.warning === undefined || outcome.warning === null) notify('toast.baseUrlSaved')
+          }
+          return outcome
+        }, [run, notify])
+
+        /** Refresh plugin-owned connection facts, then open the dialog. */
+        const openConnection = useCallback(async () => {
+          await readConnectionSettings()
+          setDialog({ kind: 'login' })
+        }, [readConnectionSettings])
 
         /** Create or adopt the RSS rule for one anime, then announce the result. */
         const subscribeAnime = useCallback(async (anime) => {
@@ -2267,14 +2336,14 @@ window.__ModuleLoader__.load({
               className: 'qb-chip',
               'data-tone': statusTone === 'idle' ? undefined : statusTone,
               title: state === null
-                ? statusText
+                ? (connectionSettings?.baseUrl ? `${connectionSettings.baseUrl} · ${statusText}` : statusText)
                 : `${state.baseUrl} · ${translate('conn.version', { version: state.version ?? '?' })} · ${state.credentialsConfigured ? translate('conn.loginConfigured') : translate('conn.loginMissing')}`,
             },
             h('span', { className: 'qb-dot' }),
             statusText),
             h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
-              onClick: () => { setDialog({ kind: 'login' }) },
+              onClick: () => { void openConnection() },
             }, h(KeyGlyph), translate('action.connection')),
             h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
@@ -2495,7 +2564,8 @@ window.__ModuleLoader__.load({
             })
           } else {
             dialogNode = h(LoginModal, {
-              t: translate, busy, state, onClose: closeDialog,
+              t: translate, busy, state, connection: connectionSettings, onClose: closeDialog,
+              onSaveBaseUrl: saveBaseUrl,
               onSubmit: (username, password) => submit('saveCredentials', { username, password }, username === '' ? 'toast.loginCleared' : 'toast.loginSaved', 'login'),
             })
           }
