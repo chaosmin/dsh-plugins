@@ -58,7 +58,7 @@ DeepSeek Harness 插件：在左侧栏里管理 qBittorrent 的 RSS 订阅和自
 
 ### qBittorrent 地址
 
-在插件页面的「连接设置」里填写 qBittorrent Web UI 地址并保存即可，不需要改 DSH profile。地址存在 DSH 凭据库的插件设置记录（`qbittorrent-rss/settings`），插件启动时优先读取它。
+在插件页面的「连接设置」里填写 qBittorrent Web UI 地址并保存即可，不需要改 DSH profile。地址存在 DSH 凭据库的插件设置记录（`qbittorrent-rss/settings`），插件启动时优先读取它。没有开启 qBittorrent Web UI 登录校验时，用户名和密码留空即可，只保存地址。
 
 如果插件设置里还没有地址，会依次使用 profile 补丁里的 `baseUrl`、环境变量 `QBT_BASE_URL`、`http://localhost:8080` 作为首次回退，并自动写入插件设置；之后改地址只需在插件页面里改。
 

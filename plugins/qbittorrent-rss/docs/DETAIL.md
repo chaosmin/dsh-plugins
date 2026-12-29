@@ -249,7 +249,8 @@ Two guards protect the destructive and the over-broad cases:
 The bundle ships its row in this directory's `cordis.patch.yml` with a placeholder
 address. Set it from the plugin page's **Connection settings** dialog; it is
 kept in the DSH credential store as the plugin setting `qbittorrent-rss/settings`
-and is read before the profile/env fallback at startup. The profile's patch
+and is read before the profile/env fallback at startup. The username and password
+are optional; both may stay empty when qBittorrent has no Web UI authentication. The profile's patch
 layer (`~/.dsh/profiles/<profile>/cordis.patch.yml`) is only a first-run
 fallback, and is migrated into plugin settings on the first qBittorrent request:
 

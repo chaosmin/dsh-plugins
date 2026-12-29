@@ -1808,6 +1808,14 @@ export function apply(ctx, config = {}) {
     manualImportAnime: async request => manualImportAnime(request.animeId),
     clearAnimeRecords: async request => clearEndedDownloads(request.animeId),
     saveBaseUrl: async request => ({ baseUrl: await connector.saveBaseUrl(request.baseUrl) }),
+    saveConnection: async request => {
+      const baseUrl = await connector.saveBaseUrl(request.baseUrl)
+      const username = typeof request.username === 'string' ? request.username.trim() : ''
+      if (username !== '') {
+        await connector.saveCredentials(username, typeof request.password === 'string' ? request.password : '')
+      }
+      return { baseUrl, credentialsSaved: username !== '' }
+    },
   }
 
   /** Failure envelope shared by both callers. */

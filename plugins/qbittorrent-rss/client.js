@@ -141,7 +141,7 @@ window.__ModuleLoader__.load({
       'rule.guard.body': '「必须包含」和「不能包含」都为空时，qBittorrent 会把所选订阅源的每一篇新文章都加入下载。',
       'rule.guard.confirm': '我明白，仍要这样保存',
       'login.title': 'qBittorrent 连接设置',
-      'login.hint': 'qBittorrent 地址保存在插件设置里，不需要修改 DSH profile；Web UI 登录信息保存在 DSH 凭据库。',
+      'login.hint': 'qBittorrent 地址保存在插件设置里，不需要修改 DSH profile；Web UI 登录信息保存在 DSH 凭据库。没有开启登录校验时，用户名和密码留空即可。',
       'toast.added': '已添加订阅',
       'toast.removed': '已删除',
       'toast.refreshed': '已开始刷新订阅',
@@ -153,6 +153,7 @@ window.__ModuleLoader__.load({
       'toast.loginSaved': '登录信息已保存',
       'toast.loginCleared': '登录信息已清除',
       'toast.baseUrlSaved': 'qBittorrent 地址已保存',
+      'toast.connectionSaved': '连接设置已保存',
       'error.unreachable': '无法连接 qBittorrent，请确认地址和服务状态。',
       'error.timeout': 'qBittorrent 没有在规定时间内响应。',
       'error.unauthorized': 'qBittorrent 需要登录，请打开「连接设置」填写用户名和密码。',
@@ -391,7 +392,7 @@ window.__ModuleLoader__.load({
       'rule.guard.body': 'With both filters empty, qBittorrent downloads every new article of the selected feeds.',
       'rule.guard.confirm': 'I understand, save it anyway',
       'login.title': 'qBittorrent connection settings',
-      'login.hint': 'The qBittorrent address is stored in plugin settings, not the DSH profile; Web UI sign-in is stored in the DSH credential store.',
+      'login.hint': 'The qBittorrent address is stored in plugin settings, not the DSH profile; Web UI sign-in is stored in the DSH credential store. Leave username and password empty when Web UI authentication is disabled.',
       'toast.added': 'Feed added',
       'toast.removed': 'Deleted',
       'toast.refreshed': 'Feed refresh started',
@@ -403,6 +404,7 @@ window.__ModuleLoader__.load({
       'toast.loginSaved': 'Sign-in saved',
       'toast.loginCleared': 'Sign-in cleared',
       'toast.baseUrlSaved': 'qBittorrent address saved',
+      'toast.connectionSaved': 'Connection settings saved',
       'error.unreachable': 'Cannot reach qBittorrent. Check the address and that it is running.',
       'error.timeout': 'qBittorrent did not answer in time.',
       'error.unauthorized': 'qBittorrent requires a sign-in. Open Connection to add a user name and password.',
@@ -1773,10 +1775,10 @@ window.__ModuleLoader__.load({
         const [pending, setPending] = useState(false)
         const [failure, setFailure] = useState(null)
         const credentialsConfigured = connection?.credentialsConfigured ?? state?.credentialsConfigured ?? false
-        const saveAddress = async () => {
+        const saveAll = async () => {
           if (pending || props.busy || address.trim() === '') return
           setPending(true)
-          const outcome = await props.onSaveBaseUrl(address.trim())
+          const outcome = await props.onSaveConnection(address.trim(), username.trim(), password)
           setPending(false)
           if (outcome.ok !== true) {
             setFailure(outcome)
@@ -1788,13 +1790,6 @@ window.__ModuleLoader__.load({
           }
           setFailure(null)
           props.onClose()
-        }
-        const submit = async () => {
-          if (pending || props.busy) return
-          setPending(true)
-          const outcome = await props.onSubmit(username.trim(), password)
-          setFailure(outcome.ok === true ? null : outcome)
-          setPending(false)
         }
         const clear = async () => {
           setPending(true)
@@ -1815,23 +1810,17 @@ window.__ModuleLoader__.load({
             id: 'qb-login-url', label: translate('field.baseUrl'), value: address,
             placeholder: 'http://qbittorrent:8080', autoComplete: 'url',
             hint: translate('field.baseUrlHint'),
-            onChange: setAddress, onSubmit: () => { void saveAddress() },
+            onChange: setAddress, onSubmit: () => { void saveAll() },
           }),
-          h('div', { className: 'qb-modal-actions' },
-            h('button', {
-              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
-              disabled: pending || props.busy || address.trim() === '' || address.trim() === initialBaseUrl,
-              onClick: () => { void saveAddress() },
-            }, translate('action.saveAddress'))),
           h(Field, {
             id: 'qb-login-user', label: translate('field.username'), value: username,
             autoComplete: 'username',
-            onChange: setUsername, onSubmit: () => { void submit() },
+            onChange: setUsername, onSubmit: () => { void saveAll() },
           }),
           h(Field, {
             id: 'qb-login-pass', label: translate('field.password'), value: password,
             type: 'password', autoComplete: 'current-password',
-            onChange: setPassword, onSubmit: () => { void submit() },
+            onChange: setPassword, onSubmit: () => { void saveAll() },
           }),
           h(FormFailure, { failure }),
           h('div', { className: 'qb-modal-actions' },
@@ -1843,9 +1832,9 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'qb-btn', onClick: props.onClose }, translate('action.cancel')),
             h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'primary',
-              disabled: username.trim() === '' || pending || props.busy,
-              onClick: () => { void submit() },
-            }, translate('action.save'))))
+              disabled: pending || props.busy || address.trim() === '',
+              onClick: () => { void saveAll() },
+            }, username.trim() === '' ? translate('action.saveAddress') : translate('action.save'))))
       }
 
       /** The show's ACG Secrets page, kept apart from the title that opens the detail. */
@@ -2562,13 +2551,19 @@ window.__ModuleLoader__.load({
           return outcome
         }, [run, notify])
 
-        /** Save the qBittorrent address from the plugin connection dialog. */
-        const saveBaseUrl = useCallback(async (baseUrl) => {
-          const outcome = await run('saveBaseUrl', { baseUrl }, 'baseUrl')
+        /** Save the address and optional login from the plugin connection dialog. */
+        const saveConnection = useCallback(async (baseUrl, username, password) => {
+          const outcome = await run('saveConnection', { baseUrl, username, password }, 'connection')
           if (outcome.ok === true) {
             const next = outcome.result?.baseUrl ?? baseUrl
-            setConnectionSettings(previous => ({ ...(previous ?? {}), baseUrl: next }))
-            if (outcome.warning === undefined || outcome.warning === null) notify('toast.baseUrlSaved')
+            setConnectionSettings(previous => ({
+              ...(previous ?? {}),
+              baseUrl: next,
+              ...(outcome.result?.credentialsSaved === true ? { username, credentialsConfigured: true } : {}),
+            }))
+            if (outcome.warning === undefined || outcome.warning === null) {
+              notify(outcome.result?.credentialsSaved === true ? 'toast.connectionSaved' : 'toast.baseUrlSaved')
+            }
           }
           return outcome
         }, [run, notify])
@@ -2920,7 +2915,7 @@ window.__ModuleLoader__.load({
           } else {
             dialogNode = h(LoginModal, {
               t: translate, busy, state, connection: connectionSettings, onClose: closeDialog,
-              onSaveBaseUrl: saveBaseUrl,
+              onSaveConnection: saveConnection,
               onSubmit: (username, password) => submit('saveCredentials', { username, password }, username === '' ? 'toast.loginCleared' : 'toast.loginSaved', 'login'),
             })
           }
