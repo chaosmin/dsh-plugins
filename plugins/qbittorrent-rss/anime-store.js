@@ -176,6 +176,8 @@ export async function createAnimeStore(url) {
     connectionLimit: 6,
     charset: 'utf8mb4',
     dateStrings: true,
+    // MySQL 8 caching_sha2_password needs the server key when the LAN link has no TLS.
+    allowPublicKeyRetrieval: true,
   })
   for (const statement of SCHEMA) await pool.query(statement)
 
