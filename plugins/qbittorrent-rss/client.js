@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
   id: '@local/qbittorrent-rss',
   factory(require) {
     const React = require('react')
-    const { useCallback, useEffect, useMemo, useRef, useState } = React
+    const { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React
     const h = React.createElement
 
     /** Sidebar list id and main-panel key: one id addresses both. */
@@ -155,7 +155,7 @@ window.__ModuleLoader__.load({
       'toast.baseUrlSaved': 'qBittorrent 地址已保存',
       'error.unreachable': '无法连接 qBittorrent，请确认地址和服务状态。',
       'error.timeout': 'qBittorrent 没有在规定时间内响应。',
-      'error.unauthorized': 'qBittorrent 需要登录，请用「登录设置」填写用户名和密码。',
+      'error.unauthorized': 'qBittorrent 需要登录，请打开「连接设置」填写用户名和密码。',
       'error.duplicate-feed': '这个 RSS 地址已经订阅过了。',
       'error.rule-exists': '已经有同名的规则，请换一个名称，或直接编辑那条规则。',
       'error.duplicate-rule': '「{rule}」已经订阅了同一部番剧。请直接编辑那一条，或换一部番剧再新建。',
@@ -195,7 +195,30 @@ window.__ModuleLoader__.load({
       'anime.source': '订阅组：{source}',
       'anime.detail': '详情',
       'anime.back': '返回新番表',
-      'anime.doubleClick': '双击查看 Sonarr、下载和 RSS 详情',
+      'anime.openSite': '在 ACG Secrets 打开「{title}」（新窗口）',
+      'anime.refreshing': '更新中…',
+      'action.clearSearch': '清除搜索',
+      'action.clearFilters': '清除搜索和筛选',
+      'action.showDisabled': '显示已停用',
+      'discard.body': '有未保存的改动，关闭后会丢失。',
+      'discard.keep': '继续编辑',
+      'discard.confirm': '放弃改动',
+      'redownload.replaceWarn': '将从 qBittorrent 永久删除所选中已有的 {count} 集的种子和文件，无法恢复。',
+      'redownload.replaceNone': '所选剧集都还没有下载，不会删除任何文件。',
+      'redownload.replaceConfirm': '删除已有并重新下载 {count} 集',
+      'torrent.error': '出错',
+      'torrent.missingFiles': '文件丢失',
+      'torrent.seeding': '做种中',
+      'torrent.completed': '已完成',
+      'torrent.queued': '排队中',
+      'torrent.stalledDownload': '等待连接',
+      'torrent.checking': '校验中',
+      'torrent.allocating': '分配空间中',
+      'torrent.downloading': '下载中',
+      'torrent.metadata': '获取元数据中',
+      'torrent.stopped': '已暂停',
+      'torrent.moving': '移动中',
+      'torrent.added': '已添加',
       'anime.detailLoading': '正在读取详情…',
       'anime.detailSonarr': 'Sonarr 情况',
       'anime.detailSonarrNotConfigured': '还没有配置 Sonarr（环境变量 QBT_RSS_SONARR_URL / QBT_RSS_SONARR_API_KEY）。',
@@ -336,7 +359,7 @@ window.__ModuleLoader__.load({
       'clear.none': 'No torrent has ratio ≥ 1 with an imported Sonarr episode.',
       'toast.manualImported': 'Manually imported {count} episode(s)',
       'toast.manualImportStarted': 'Manual import started for {count} episode(s); refresh shortly',
-      'anime.detailDownloadEnded': '[已结束]',
+      'anime.detailDownloadEnded': 'Finished',
       'redownload.title': 'Re-download episodes',
       'redownload.loading': 'Reading the feeds…',
       'redownload.empty': 'Neither the feeds nor the plugin archive has a downloadable link for this show.',
@@ -382,7 +405,7 @@ window.__ModuleLoader__.load({
       'toast.baseUrlSaved': 'qBittorrent address saved',
       'error.unreachable': 'Cannot reach qBittorrent. Check the address and that it is running.',
       'error.timeout': 'qBittorrent did not answer in time.',
-      'error.unauthorized': 'qBittorrent requires a sign-in. Use Sign-in to add a user name and password.',
+      'error.unauthorized': 'qBittorrent requires a sign-in. Open Connection to add a user name and password.',
       'error.duplicate-feed': 'That RSS URL is already subscribed.',
       'error.rule-exists': 'A rule with that name already exists. Pick another name, or edit that rule.',
       'error.duplicate-rule': '"{rule}" already subscribes to the same show. Edit that rule instead, or pick a different show.',
@@ -422,7 +445,30 @@ window.__ModuleLoader__.load({
       'anime.source': 'Subscription group: {source}',
       'anime.detail': 'Details',
       'anime.back': 'Back to season',
-      'anime.doubleClick': 'Double-click for Sonarr, downloads and RSS details',
+      'anime.openSite': 'Open “{title}” on ACG Secrets (new window)',
+      'anime.refreshing': 'Updating…',
+      'action.clearSearch': 'Clear search',
+      'action.clearFilters': 'Clear search and filters',
+      'action.showDisabled': 'Show disabled',
+      'discard.body': 'You have unsaved changes. Closing discards them.',
+      'discard.keep': 'Keep editing',
+      'discard.confirm': 'Discard changes',
+      'redownload.replaceWarn': 'Permanently deletes the torrents and files of the {count} selected episode(s) you already have. This cannot be undone.',
+      'redownload.replaceNone': 'None of the selected episodes is downloaded yet, so no file is deleted.',
+      'redownload.replaceConfirm': 'Delete held and re-download {count}',
+      'torrent.error': 'Error',
+      'torrent.missingFiles': 'Files missing',
+      'torrent.seeding': 'Seeding',
+      'torrent.completed': 'Completed',
+      'torrent.queued': 'Queued',
+      'torrent.stalledDownload': 'Waiting for peers',
+      'torrent.checking': 'Checking',
+      'torrent.allocating': 'Allocating space',
+      'torrent.downloading': 'Downloading',
+      'torrent.metadata': 'Fetching metadata',
+      'torrent.stopped': 'Paused',
+      'torrent.moving': 'Moving',
+      'torrent.added': 'Added',
       'anime.detailLoading': 'Reading details…',
       'anime.detailSonarr': 'Sonarr',
       'anime.detailSonarrNotConfigured': 'Sonarr is not configured (QBT_RSS_SONARR_URL / QBT_RSS_SONARR_API_KEY).',
@@ -506,11 +552,40 @@ window.__ModuleLoader__.load({
       'transport': 'error.transport',
     }
 
+    /** Failures the connection dialog can fix; their notices link straight to it. */
+    const CONNECTION_CODES = new Set(['qb/unreachable', 'qb/timeout', 'qb/unauthorized', 'qb/invalid-base-url'])
+
+    /** qBittorrent torrent state to label key; 4.x `paused*` and 5.x `stopped*` both occur. */
+    const TORRENT_STATE_KEYS = {
+      error: 'torrent.error',
+      missingFiles: 'torrent.missingFiles',
+      uploading: 'torrent.seeding',
+      stalledUP: 'torrent.seeding',
+      forcedUP: 'torrent.seeding',
+      stoppedUP: 'torrent.completed',
+      pausedUP: 'torrent.completed',
+      queuedUP: 'torrent.queued',
+      queuedDL: 'torrent.queued',
+      checkingUP: 'torrent.checking',
+      checkingDL: 'torrent.checking',
+      checkingResumeData: 'torrent.checking',
+      allocating: 'torrent.allocating',
+      downloading: 'torrent.downloading',
+      forcedDL: 'torrent.downloading',
+      stalledDL: 'torrent.stalledDownload',
+      metaDL: 'torrent.metadata',
+      forcedMetaDL: 'torrent.metadata',
+      stoppedDL: 'torrent.stopped',
+      pausedDL: 'torrent.stopped',
+      moving: 'torrent.moving',
+      added: 'torrent.added',
+    }
+
     /** The page's own stylesheet; rendered as an element so unmounting removes it. */
     const STYLES = `
-.qb-page{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}
+.qb-page{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}
 .qb-scroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable}
-.qb-content{max-width:960px;margin:0 auto;padding:0 clamp(24px,4vw,48px) 48px}
+.qb-content{max-width:960px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 72px;container-type:inline-size}
 .qb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-top:28px;margin-bottom:16px}
 [data-platform='darwin'] .qb-head{padding-top:calc(28px + var(--dsh-frame-top-clearance,0px))}
 .qb-head h1{margin:0;font-size:20px;line-height:28px;font-weight:500}
@@ -521,18 +596,18 @@ window.__ModuleLoader__.load({
 .qb-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .qb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;border:0.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}
 .qb-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
-.qb-btn[data-variant='primary']{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-on-color)}
+.qb-btn[data-variant='primary']{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base))}
 .qb-btn[data-variant='primary']:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
 .qb-btn[data-variant='ghost']{border-color:transparent;color:var(--dsw-alias-label-secondary);padding:0 8px;height:28px;border-radius:14px}
 .qb-btn[data-variant='ghost']:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
 .qb-btn[data-variant='danger']{border-color:transparent;color:var(--dsw-alias-state-error-primary)}
 .qb-btn[data-variant='danger']:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
-.qb-btn[data-variant='danger-solid']{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-on-color)}
+.qb-btn[data-variant='danger-solid']{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base))}
 .qb-btn[data-variant='danger-solid']:hover:not(:disabled){background:var(--dsw-alias-state-error-primary);filter:brightness(1.06)}
 .qb-btn:disabled{opacity:.45;cursor:default}
 .qb-btn:focus-visible,.qb-chip:focus-visible,.qb-tab:focus-visible,.qb-switch:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}
 .qb-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:0.5px solid var(--dsw-alias-border-l1)}
-.qb-tab{position:relative;height:34px;padding:0 12px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-family:inherit;font-size:14px;cursor:pointer}
+.qb-tab{position:relative;min-height:34px;padding:0 12px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-family:inherit;font-size:14px;cursor:pointer}
 .qb-tab:hover{color:var(--dsw-alias-label-primary)}
 .qb-tab[aria-selected='true']{color:var(--dsw-alias-label-primary)}
 .qb-tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-0.5px;height:2px;border-radius:1px;background:var(--dsw-alias-brand-primary)}
@@ -556,17 +631,17 @@ window.__ModuleLoader__.load({
 .qb-row-title{display:flex;align-items:center;gap:8px;min-width:0;font-weight:500}
 .qb-row-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qb-row-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.qb-row-actions{display:flex;flex:none;align-items:center;gap:2px;opacity:0;transition:opacity .12s}
-.qb-row:hover .qb-row-actions,.qb-row:focus-within .qb-row-actions{opacity:1}
+.qb-row-actions{display:flex;flex:none;align-items:center;gap:4px}
+.qb-row-actions .qb-btn[data-variant='danger']:not(:hover){color:var(--dsw-alias-label-secondary)}
 .qb-badge{flex:none;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:18px;font-weight:400}
 .qb-empty{padding:44px 0;text-align:center;color:var(--dsw-alias-label-tertiary)}
 .qb-notice{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l1);font-size:13px;color:var(--dsw-alias-label-secondary)}
-.qb-notice[data-tone='error']{color:var(--dsw-alias-state-error-primary)}
-.qb-notice[data-tone='warn']{color:var(--dsw-alias-state-warn-primary)}
-.qb-notice[data-tone='success']{color:var(--dsw-alias-state-success-primary)}
+.qb-notice[data-tone='error']{color:var(--dsw-alias-label-primary);box-shadow:inset 3px 0 0 var(--dsw-alias-state-error-primary)}
+.qb-notice[data-tone='warn']{color:var(--dsw-alias-label-primary);box-shadow:inset 3px 0 0 var(--dsw-alias-state-warn-primary)}
+.qb-notice[data-tone='success']{color:var(--dsw-alias-label-primary);box-shadow:inset 3px 0 0 var(--dsw-alias-state-success-primary)}
 .qb-notice-text{flex:1;min-width:0}
 .qb-backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32))}
-.qb-modal{display:flex;flex-direction:column;gap:16px;width:min(520px,100%);max-height:calc(100vh - 96px);overflow:auto;padding:20px;border-radius:18px;border:0.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2,0 12px 32px rgba(0,0,0,.24));color:var(--dsw-alias-label-primary)}
+.qb-modal{display:flex;flex-direction:column;gap:16px;width:min(520px,100%);max-height:calc(100vh - 96px);overflow:auto;padding:20px;border-radius:18px;border:0.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv2,0 12px 32px rgba(0,0,0,.24));color:var(--dsw-alias-label-primary)}
 .qb-modal-head{display:flex;align-items:flex-start;gap:12px}
 .qb-modal-head h2{flex:1;min-width:0;margin:0;font-size:16px;line-height:24px;font-weight:500}
 .qb-field{display:flex;flex-direction:column;gap:6px;font-size:13px;min-width:0}
@@ -599,14 +674,16 @@ window.__ModuleLoader__.load({
 .qb-anime-noimg{font-size:20px}
 .qb-anime-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .qb-anime-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-weight:500}
-.qb-anime-title a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);text-decoration:none}
-.qb-anime-title a:hover{text-decoration:underline}
+.qb-anime-open{min-width:0;max-width:100%;padding:0;border:0;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+.qb-anime-open:hover{text-decoration:underline}
+.qb-anime-site{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--dsw-alias-label-tertiary)}
+.qb-anime-site:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.qb-anime-open:focus-visible,.qb-anime-site:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}
 .qb-anime-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .qb-anime-meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .qb-anime-genres{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .qb-tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:18px}
 .qb-anime-action{flex:none;display:flex;align-items:center;padding-top:2px}
-.qb-anime-rule{font-size:12px;color:var(--dsw-alias-state-success-primary)}
 .qb-badge[data-tone='ok']{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary)}
 .qb-badge[data-tone='error']{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary);font-weight:500}
 .qb-badge[data-tone='warn']{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-state-warn-primary);font-weight:500}
@@ -623,6 +700,7 @@ window.__ModuleLoader__.load({
 .qb-anime-detail-head{display:flex;align-items:flex-start;gap:14px}
 .qb-anime-detail-poster{width:92px;height:130px}
 .qb-anime-detail-head .qb-anime-main{gap:5px}
+.qb-anime-detail-title h2{margin:0;font:inherit}
 .qb-anime-detail-title{font-size:16px;font-weight:600;line-height:22px}
 .qb-section{border:0.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);padding:12px 14px}
 .qb-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -652,8 +730,36 @@ window.__ModuleLoader__.load({
 .qb-switch{position:relative;flex:none;width:34px;height:20px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background .15s}
 .qb-switch::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-switch-thumb,#fff);transition:transform .15s}
 .qb-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary)}
-.qb-switch[aria-checked='true']::after{transform:translateX(14px)}
+.qb-switch[aria-checked='true']::after{background:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base));transform:translateX(14px)}
 .qb-switch:disabled{opacity:.45;cursor:default}
+.qb-empty .qb-btn{margin-top:12px}
+.qb-toasts{position:absolute;left:16px;right:16px;bottom:16px;z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.qb-toasts .qb-notice[data-tone]{max-width:min(640px,100%);margin:0;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv2,0 12px 32px rgba(0,0,0,.24));pointer-events:auto;animation:qb-toast-in .18s ease-out}
+.qb-toasts .qb-notice[data-tone='error']{border-left:3px solid var(--dsw-alias-state-error-primary)}
+.qb-toasts .qb-notice[data-tone='warn']{border-left:3px solid var(--dsw-alias-state-warn-primary)}
+.qb-toasts .qb-notice[data-tone='success']{border-left:3px solid var(--dsw-alias-state-success-primary)}
+@keyframes qb-toast-in{from{opacity:0;transform:translateY(8px)}}
+.qb-discard{position:sticky;bottom:-20px;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 -20px -20px;padding:12px 20px;border-top:0.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:13px}
+.qb-discard span{flex:1;min-width:160px;color:var(--dsw-alias-label-primary)}
+.qb-field input:focus-visible,.qb-manual-magnet-row input:focus-visible,.qb-select:focus-visible,.qb-search:focus-within{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
+@container (max-width:640px){
+.qb-row,.qb-anime-row,.qb-toolbar,.qb-section-head{flex-wrap:wrap}
+.qb-row-actions,.qb-anime-action{width:100%;justify-content:flex-end}
+.qb-anime-search{max-width:none}
+.qb-download-head{flex-wrap:wrap}
+.qb-download-name{flex:1 0 100%}
+.qb-manual-magnet-row{flex-wrap:wrap}
+.qb-manual-magnet-row input{flex-basis:100%}
+}
+@media (pointer:coarse){
+.qb-btn,.qb-tab,.qb-filterbar .qb-filter,.qb-filter,.qb-select,.qb-search,.qb-check{min-height:44px}
+.qb-anime-site{width:44px;height:44px}
+.qb-anime-open{min-height:44px}
+.qb-switch::before{content:'';position:absolute;inset:-12px -5px}
+}
+@media (prefers-reduced-motion:reduce){
+.qb-page *,.qb-page *::before,.qb-page *::after{animation:none!important;transition:none!important}
+}
 `
 
     /** One stroke glyph from a small local set. */
@@ -687,6 +793,8 @@ window.__ModuleLoader__.load({
     const SearchGlyph = () => h(Glyph, null,
       h('circle', { cx: 7.1, cy: 7.1, r: 4.2 }),
       h('path', { d: 'M10.3 10.3l3 3' }))
+    const ExternalGlyph = () => h(Glyph, null,
+      h('path', { d: 'M9.2 3h3.8v3.8M13 3L7.6 8.4M11.4 9.4v3.4H3.2V4.6h3.4' }))
     const KeyGlyph = () => h(Glyph, null,
       h('circle', { cx: 5.6, cy: 10.2, r: 2.6 }),
       h('path', { d: 'M7.5 8.4l5.4-5.4M11 3.9l1.6 1.6M9.6 5.3l1.4 1.4' }))
@@ -833,9 +941,11 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const dismissActionError = useCallback(() => { setActionError(null) }, [])
+
       return {
         state, connectionError, actionError, loading, pending, readState, run, lookup, lookupEpisodes,
-        dismissActionError: () => { setActionError(null) },
+        dismissActionError,
       }
     }
 
@@ -873,12 +983,12 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** A short-lived confirmation line above the list. */
+    /** A short-lived confirmation line, floating so it shows at any scroll position. */
     function useToast() {
       const [toast, setToast] = useState(null)
       useEffect(() => {
         if (toast === null) return undefined
-        const timer = setTimeout(() => { setToast(null) }, 2600)
+        const timer = setTimeout(() => { setToast(null) }, 4000)
         return () => { clearTimeout(timer) }
       }, [toast])
       return [toast, (key, params) => { setToast({ key, params, at: Date.now() }) }]
@@ -905,11 +1015,31 @@ window.__ModuleLoader__.load({
 
     /**
      * One modal: Escape closes it, a backdrop click closes it, Tab cycles inside
-     * it, and focus returns to whatever opened it.
+     * it, and focus returns to whatever opened it. While `dirty` is set, those two
+     * easily accidental ways out ask first; the explicit buttons still close it.
      */
     function Modal(props) {
       const panel = useRef(null)
       const opener = useRef(null)
+      const [confirming, setConfirming] = useState(false)
+      const editedControl = useRef(null)
+      const keepEditing = () => {
+        setConfirming(false)
+        editedControl.current?.focus?.()
+      }
+      const requestClose = () => {
+        if (confirming) {
+          keepEditing()
+        } else if (props.dirty === true) {
+          editedControl.current = document.activeElement
+          setConfirming(true)
+        } else {
+          props.onClose()
+        }
+      }
+      // The key listener lives as long as the modal, so it reads the latest closure.
+      const latestRequestClose = useRef(requestClose)
+      latestRequestClose.current = requestClose
       useEffect(() => {
         opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
         const node = panel.current
@@ -922,7 +1052,7 @@ window.__ModuleLoader__.load({
           if (event.key === 'Escape') {
             event.stopPropagation()
             event.preventDefault()
-            props.onClose()
+            latestRequestClose.current()
             return
           }
           if (event.key !== 'Tab' || node === null) return
@@ -944,10 +1074,15 @@ window.__ModuleLoader__.load({
           document.removeEventListener('keydown', onKeyDown, true)
           opener.current?.focus?.()
         }
-      }, [props.onClose])
+      }, [])
       return h('div', {
         className: 'qb-backdrop',
-        onMouseDown: (event) => { if (event.target === event.currentTarget) props.onClose() },
+        onMouseDown: (event) => {
+          if (event.target !== event.currentTarget) return
+          // Keep focus inside the dialog instead of letting the backdrop take it.
+          event.preventDefault()
+          requestClose()
+        },
       }, h('div', {
         ref: panel,
         className: 'qb-modal',
@@ -962,7 +1097,19 @@ window.__ModuleLoader__.load({
           'aria-label': props.closeLabel,
           onClick: props.onClose,
         }, '✕')),
-      props.children))
+      props.children,
+      confirming
+        ? h('div', { className: 'qb-discard', role: 'alertdialog', 'aria-label': props.discard.body },
+          h('span', null, props.discard.body),
+          h('button', {
+            type: 'button', className: 'qb-btn', autoFocus: true,
+            onClick: keepEditing,
+          }, props.discard.keep),
+          h('button', {
+            type: 'button', className: 'qb-btn', 'data-variant': 'danger',
+            onClick: props.onClose,
+          }, props.discard.confirm))
+        : null))
     }
 
     /** The sidebar glyph: three RSS arcs, inheriting the row's color. */
@@ -1099,6 +1246,31 @@ window.__ModuleLoader__.load({
       /** Sorted unique non-empty values, for the rule form's suggestions. */
       const distinct = (values) => [...new Set(values.filter(value => typeof value === 'string' && value !== ''))].sort()
 
+      /** Localized text for the modal's unsaved-changes prompt. */
+      const discardText = (translate) => ({
+        body: translate('discard.body'),
+        keep: translate('discard.keep'),
+        confirm: translate('discard.confirm'),
+      })
+
+      /** Readable torrent state; an unknown one stays as qBittorrent reports it. */
+      const describeTorrentState = (translate, value) => {
+        const key = Object.hasOwn(TORRENT_STATE_KEYS, value) ? TORRENT_STATE_KEYS[value] : undefined
+        return key === undefined ? value : translate(key)
+      }
+
+      /** An empty list: what is going on, plus the one action that moves on from it. */
+      function EmptyState(props) {
+        return h('div', { className: 'qb-empty' },
+          h('div', null, props.text),
+          props.action === undefined
+            ? null
+            : h('button', {
+              type: 'button', className: 'qb-btn',
+              disabled: props.disabled === true, onClick: props.onAction,
+            }, props.action))
+      }
+
       /** Inline failure line shared by every dialog, so a refusal stays visible. */
       function FormFailure(props) {
         if (props.failure === null) return null
@@ -1219,7 +1391,11 @@ window.__ModuleLoader__.load({
           setFailure(outcome.ok === true ? null : outcome)
           setPending(false)
         }
-        return h(Modal, { title: translate('addFeed.title'), closeLabel: translate('action.close'), onClose: props.onClose },
+        return h(Modal, {
+          title: translate('addFeed.title'), closeLabel: translate('action.close'),
+          dirty: url !== '' || path !== '', discard: discardText(translate),
+          onClose: props.onClose,
+        },
           h(Field, {
             id: 'qb-add-url', label: translate('field.url'), value: url,
             placeholder: translate('placeholder.url'), hint: translate('field.urlHint'),
@@ -1254,7 +1430,11 @@ window.__ModuleLoader__.load({
           setFailure(outcome.ok === true ? null : outcome)
           setPending(false)
         }
-        return h(Modal, { title: translate('rename.title'), closeLabel: translate('action.close'), onClose: props.onClose },
+        return h(Modal, {
+          title: translate('rename.title'), closeLabel: translate('action.close'),
+          dirty: destPath !== row.path, discard: discardText(translate),
+          onClose: props.onClose,
+        },
           h(Field, {
             id: 'qb-rename', label: translate('field.path'), value: destPath,
             placeholder: translate('placeholder.path'), hint: translate('field.pathHint'),
@@ -1322,6 +1502,10 @@ window.__ModuleLoader__.load({
         const [query, setQuery] = useState('')
         const [searching, setSearching] = useState(false)
         const [suggestion, setSuggestion] = useState(null)
+        const snapshot = JSON.stringify([
+          name, mustContain, mustNotContain, savePath, category, [...selected].sort(), enabled, query,
+        ])
+        const initialSnapshot = useRef(snapshot)
         const hasFilter = mustContain.trim() !== '' || mustNotContain.trim() !== ''
         const ready = name.trim() !== '' && selected.length > 0 && (hasFilter || acknowledged) && !pending && !props.busy
         /** Ask the host for the best feed and filters, then fill the form with them. */
@@ -1366,6 +1550,8 @@ window.__ModuleLoader__.load({
         return h(Modal, {
           title: editing ? translate('editRule.title') : translate('addRule.title'),
           closeLabel: translate('action.close'),
+          dirty: snapshot !== initialSnapshot.current,
+          discard: discardText(translate),
           onClose: props.onClose,
         },
         editing ? null : h('div', { className: 'qb-field' },
@@ -1510,6 +1696,9 @@ window.__ModuleLoader__.load({
 
         const rows = inventory?.episodes ?? []
         const hasHeld = rows.some(row => row.present === true)
+        const deleteCount = replace
+          ? rows.filter(row => row.present === true && selected.includes(row.label)).length
+          : 0
         const toggle = (label) => {
           setSelected(previous => previous.includes(label)
             ? previous.filter(entry => entry !== label)
@@ -1525,7 +1714,9 @@ window.__ModuleLoader__.load({
 
         const body = loading
           ? h('div', { className: 'qb-empty' }, translate('redownload.loading'))
-          : rows.length === 0
+          : inventory === null
+            ? null
+            : rows.length === 0
             ? h('div', { className: 'qb-hint' }, translate('redownload.empty'))
             : h('div', { className: 'qb-feedpick qb-episodes' },
               rows.map(row => h('label', { key: row.label, className: 'qb-check' },
@@ -1553,16 +1744,22 @@ window.__ModuleLoader__.load({
                 checked: replace,
                 onChange: () => { setReplace(value => !value) },
               }),
-              h('span', null, translate('redownload.replace')))
+              h('span', { style: { whiteSpace: 'normal' } }, translate('redownload.replace')))
+            : null,
+          replace
+            ? h('div', { className: deleteCount > 0 ? 'qb-notice' : 'qb-hint', 'data-tone': deleteCount > 0 ? 'error' : undefined, role: 'status' },
+              deleteCount > 0
+                ? translate('redownload.replaceWarn', { count: deleteCount })
+                : translate('redownload.replaceNone'))
             : null,
           h(FormFailure, { failure }),
           h('div', { className: 'qb-modal-actions' },
             h('button', { type: 'button', className: 'qb-btn', onClick: props.onClose }, translate('action.cancel')),
             h('button', {
-              type: 'button', className: 'qb-btn', 'data-variant': 'primary',
+              type: 'button', className: 'qb-btn', 'data-variant': deleteCount > 0 ? 'danger-solid' : 'primary',
               disabled: selected.length === 0 || pending || props.busy,
               onClick: () => { void submit() },
-            }, translate('redownload.confirm', { count: selected.length }))))
+            }, translate(deleteCount > 0 ? 'redownload.replaceConfirm' : 'redownload.confirm', { count: selected.length }))))
       }
 
       /** Store or clear the optional Web UI login. */
@@ -1570,7 +1767,8 @@ window.__ModuleLoader__.load({
         const { t: translate, state, connection } = props
         const initialBaseUrl = connection?.baseUrl ?? state?.baseUrl ?? ''
         const [address, setAddress] = useState(initialBaseUrl)
-        const [username, setUsername] = useState(connection?.username ?? state?.username ?? '')
+        const initialUsername = connection?.username ?? state?.username ?? ''
+        const [username, setUsername] = useState(initialUsername)
         const [password, setPassword] = useState('')
         const [pending, setPending] = useState(false)
         const [failure, setFailure] = useState(null)
@@ -1604,7 +1802,12 @@ window.__ModuleLoader__.load({
           setFailure(outcome.ok === true ? null : outcome)
           setPending(false)
         }
-        return h(Modal, { title: translate('login.title'), closeLabel: translate('action.close'), onClose: props.onClose },
+        return h(Modal, {
+          title: translate('login.title'), closeLabel: translate('action.close'),
+          dirty: address !== initialBaseUrl || username !== initialUsername || password !== '',
+          discard: discardText(translate),
+          onClose: props.onClose,
+        },
           h('p', { className: 'qb-hint', style: { margin: 0 } }, translate('login.hint')),
           h('div', { className: 'qb-hint' },
             `${initialBaseUrl || translate('conn.idle')} · ${credentialsConfigured ? translate('conn.loginConfigured') : translate('conn.loginMissing')}`),
@@ -1645,6 +1848,17 @@ window.__ModuleLoader__.load({
             }, translate('action.save'))))
       }
 
+      /** The show's ACG Secrets page, kept apart from the title that opens the detail. */
+      function SiteLink(props) {
+        const { item, t: translate } = props
+        if (typeof item.siteUrl !== 'string' || item.siteUrl === '') return null
+        const label = translate('anime.openSite', { title: item.titleZh })
+        return h('a', {
+          className: 'qb-anime-site', href: item.siteUrl, target: '_blank', rel: 'noreferrer',
+          title: label, 'aria-label': label,
+        }, h(ExternalGlyph))
+      }
+
       /** One anime row: poster, names, air slot, tags and the subscribe action. */
       function AnimeRow(props) {
         const { item, t: translate } = props
@@ -1664,7 +1878,6 @@ window.__ModuleLoader__.load({
         return h('div', {
           className: 'qb-anime-row',
           role: 'listitem',
-          title: translate('anime.doubleClick'),
           onDoubleClick: (event) => {
             if (typeof event?.target?.closest === 'function' && event.target.closest('button, a')) return
             props.onOpen()
@@ -1676,12 +1889,17 @@ window.__ModuleLoader__.load({
               : h('span', { className: 'qb-anime-noimg' }, '?')),
           h('div', { className: 'qb-anime-main' },
             h('div', { className: 'qb-anime-title' },
-              h('a', { href: item.siteUrl, target: '_blank', rel: 'noreferrer', title: item.titleZh }, item.titleZh),
+              h('button', {
+                type: 'button', className: 'qb-anime-open', title: item.titleZh,
+                'data-anime-id': item.animeId,
+                onClick: props.onOpen,
+              }, item.titleZh),
+              h(SiteLink, { item, t: translate }),
               item.kind === 'continue'
                 ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
                 : item.kind === 'new' ? h('span', { className: 'qb-badge', 'data-tone': 'info' }, translate('anime.new')) : null,
               item.ruleName !== ''
-                ? h('span', { className: 'qb-badge', 'data-tone': 'ok' }, translate('anime.subscribed'))
+                ? h('span', { className: 'qb-badge', 'data-tone': 'ok', title: item.ruleName }, translate('anime.subscribed'))
                 : null,
               item.ruleName !== '' && typeof item.source === 'string' && item.source !== ''
                 ? h('span', { className: 'qb-badge', 'data-tone': 'info', title: translate('anime.source', { source: item.source }) }, item.source)
@@ -1700,7 +1918,7 @@ window.__ModuleLoader__.load({
               : null),
           h('div', { className: 'qb-anime-action' },
             item.ruleName !== ''
-              ? h('span', { className: 'qb-anime-rule', title: item.ruleName }, translate('anime.subscribed'))
+              ? null
               : h('button', {
                 type: 'button', className: 'qb-btn', 'data-variant': 'primary',
                 disabled: props.busy || props.disabled,
@@ -1724,12 +1942,16 @@ window.__ModuleLoader__.load({
         const [magnetFailure, setMagnetFailure] = useState(null)
         const [manualBusy, setManualBusy] = useState(false)
         const [manualFailure, setManualFailure] = useState(null)
+        /** Latest detail request wins; actions and page refreshes can overlap. */
+        const sequence = useRef(0)
 
         const load = async () => {
+          const seq = ++sequence.current
           setLoading(true)
           setError(null)
           setManualFailure(null)
           const res = await postAction({ action: 'animeDetail', animeId })
+          if (seq !== sequence.current) return
           setLoading(false)
           if (res.ok !== true) {
             setError(res)
@@ -1745,10 +1967,8 @@ window.__ModuleLoader__.load({
           setBusy(true)
           const outcome = await props.onSubscribe(detail.anime)
           setBusy(false)
-          if (outcome.ok !== true) {
-            setError(outcome)
-            return
-          }
+          // The page's floating notice already reports a refusal.
+          if (outcome.ok !== true) return
           await load()
         }
 
@@ -1779,11 +1999,12 @@ window.__ModuleLoader__.load({
           await load()
         }
 
-        const back = h('button', { type: 'button', className: 'qb-btn', onClick: props.onBack }, translate('anime.back'))
+        const back = h('button', { type: 'button', className: 'qb-btn', 'data-detail-back': true, onClick: props.onBack }, translate('anime.back'))
         const refresh = h('button', {
           type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
+          disabled: loading,
           onClick: () => { void load() },
-        }, translate('action.refresh'))
+        }, h(RefreshGlyph), translate(loading ? 'anime.refreshing' : 'action.refresh'))
 
         if (detail === null) {
           return h('div', { className: 'qb-anime-detail' },
@@ -1889,7 +2110,8 @@ window.__ModuleLoader__.load({
                 : h('span', { className: 'qb-anime-noimg' }, '?')),
             h('div', { className: 'qb-anime-main' },
               h('div', { className: 'qb-anime-title qb-anime-detail-title' },
-                h('a', { href: anime.siteUrl, target: '_blank', rel: 'noreferrer' }, anime.titleZh),
+                h('h2', null, anime.titleZh),
+                h(SiteLink, { item: anime, t: translate }),
                 anime.kind === 'continue'
                   ? h('span', { className: 'qb-badge' }, translate('anime.continue'))
                   : anime.kind === 'new' ? h('span', { className: 'qb-badge', 'data-tone': 'info' }, translate('anime.new')) : null,
@@ -2010,15 +2232,16 @@ window.__ModuleLoader__.load({
                         : null,
                       h('span', { className: 'qb-download-name', title: row.name }, row.name)),
                     h('div', { className: 'qb-kv' },
-                      row.state ? translate('anime.detailDownloadState', { state: row.state }) : '',
-                      row.present && percent !== null
-                        ? ` · ${translate('anime.detailDownloadProgress', { percent })}`
-                        : '',
-                      row.savePath
-                        ? ` · ${translate('anime.detailDownloadSavePath', { path: row.savePath })}`
-                        : ''),
+                      [
+                        row.state ? translate('anime.detailDownloadState', { state: describeTorrentState(translate, row.state) }) : '',
+                        row.present && percent !== null ? translate('anime.detailDownloadProgress', { percent }) : '',
+                        row.savePath ? translate('anime.detailDownloadSavePath', { path: row.savePath }) : '',
+                      ].filter(text => text !== '').join(' · ')),
                     row.present && percent !== null
-                      ? h('div', { className: 'qb-progress' },
+                      ? h('div', {
+                        className: 'qb-progress', role: 'progressbar', 'aria-label': row.name,
+                        'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
+                      },
                         h('span', { style: { width: `${percent}%` } }))
                       : null)
                 })),
@@ -2041,12 +2264,25 @@ window.__ModuleLoader__.load({
         const [detailId, setDetailId] = useState('')
         const [filter, setFilter] = useState('all')
         const [searchText, setSearchText] = useState('')
+        const seasonRef = useRef(season)
+        seasonRef.current = season
+        /** Latest list request wins, so a slow old season never replaces the chosen one. */
+        const listSequence = useRef(0)
+        /** Where the list was when a detail opened: scroll offset and the opened row. */
+        const listPosition = useRef(null)
+        /** Page state when this tab was left; a different one on return means stale rows. */
+        const leftRevision = useRef(null)
+        /** The detail does not refetch while another tab is showing. */
+        const detailRevision = useRef(props.revision)
+        if (props.active) detailRevision.current = props.revision
 
         const loadItems = async (code) => {
           if (code === '') return
+          const seq = ++listSequence.current
           setLoading(true)
           setError(null)
           const res = await postAction({ action: 'animeList', season: code })
+          if (seq !== listSequence.current) return
           setLoading(false)
           if (res.ok !== true) {
             setError(res)
@@ -2077,20 +2313,62 @@ window.__ModuleLoader__.load({
         useEffect(() => {
           if (season !== '') void loadItems(season)
         }, [season])
+        useEffect(() => {
+          if (props.reloadToken === 0) return
+          if (season === '') void loadSeasons()
+          else if (detailId === '') void loadItems(season)
+        }, [props.reloadToken])
+        useEffect(() => {
+          if (!props.active) {
+            leftRevision.current = props.revision
+            return
+          }
+          const stale = leftRevision.current !== null && leftRevision.current !== props.revision
+          leftRevision.current = null
+          if (stale && detailId === '') void loadItems(season)
+        }, [props.active])
+        useLayoutEffect(() => {
+          const scroller = props.scroller.current
+          if (scroller === null) return
+          if (detailId !== '') {
+            scroller.scrollTop = 0
+            scroller.querySelector('[data-detail-back]')?.focus({ preventScroll: true })
+            return
+          }
+          const position = listPosition.current
+          if (position === null) return
+          listPosition.current = null
+          scroller.scrollTop = position.top
+          const opened = [...scroller.querySelectorAll('[data-anime-id]')]
+            .find(node => node.getAttribute('data-anime-id') === String(position.id))
+          opened?.focus({ preventScroll: true })
+        }, [detailId])
+
+        const openDetail = (id) => {
+          listPosition.current = { id, top: props.scroller.current?.scrollTop ?? 0 }
+          setDetailId(id)
+        }
+        const clearFilters = () => {
+          setFilter('all')
+          setSearchText('')
+        }
 
         const sync = async () => {
           if (syncing || season === '') return
           setSyncing(true)
           setError(null)
-          const res = await postAction({ action: 'syncAnime', season, refresh: true })
+          const target = season
+          const res = await postAction({ action: 'syncAnime', season: target, refresh: true })
           setSyncing(false)
+          // Another season is on screen now; its rows are not the ones just synced.
+          if (seasonRef.current !== target) return
           if (res.ok !== true) {
             setError(res)
             return
           }
           setSynced(res.sync ?? null)
-          if (res.sync?.error) setError({ code: 'anime/sync', message: res.sync.error })
-          await loadItems(season)
+          await loadItems(target)
+          if (res.sync?.error && seasonRef.current === target) setError({ code: 'anime/sync', message: res.sync.error })
         }
 
         const subscribe = async (item) => {
@@ -2098,7 +2376,7 @@ window.__ModuleLoader__.load({
           setBusyId(item.animeId)
           const outcome = await props.onSubscribe(item)
           setBusyId('')
-          if (outcome.ok === true) await loadItems(season)
+          if (outcome.ok === true) await loadItems(seasonRef.current)
         }
 
         const closeDetail = () => {
@@ -2106,14 +2384,15 @@ window.__ModuleLoader__.load({
           void loadItems(season)
         }
 
-        const visibleItems = useMemo(() => items.filter(item =>
-          matchesAnimeFilter(item, filter) && matchesAnimeQuery(item, searchText)), [items, filter, searchText])
+        /** Rows matching the search; the filter counts are taken from these. */
+        const matchedItems = useMemo(() => items.filter(item => matchesAnimeQuery(item, searchText)), [items, searchText])
+        const visibleItems = useMemo(() => matchedItems.filter(item => matchesAnimeFilter(item, filter)), [matchedItems, filter])
 
         if (detailId !== '') {
           return h(AnimeDetail, {
             t: translate,
             animeId: detailId,
-            revision: props.revision,
+            revision: detailRevision.current,
             onBack: closeDetail,
             onSubscribe: props.onSubscribe,
             onAddMagnet: props.onAddMagnet,
@@ -2128,7 +2407,12 @@ window.__ModuleLoader__.load({
             className: 'qb-select',
             value: season,
             'aria-label': translate('anime.season'),
-            onChange: (event) => { setSeason(event.target.value); setSynced(null) },
+            onChange: (event) => {
+              setSeason(event.target.value)
+              setSynced(null)
+              setItems([])
+              setLoading(true)
+            },
           }, seasons.map(entry => h('option', { key: entry.code, value: entry.code }, entry.label ?? entry.code))),
           h('div', { className: 'qb-search qb-anime-search' },
             h(SearchGlyph),
@@ -2162,8 +2446,11 @@ window.__ModuleLoader__.load({
             key: value, type: 'button', className: 'qb-filter',
             'aria-pressed': filter === value,
             onClick: () => { setFilter(value) },
-          }, translate(label))),
-          h('span', { className: 'qb-hint' },
+          }, translate(label),
+          h('span', { className: 'qb-count', style: { marginLeft: 0 } },
+            String(matchedItems.filter(item => matchesAnimeFilter(item, value)).length)))),
+          h('span', { className: 'qb-hint', role: 'status' },
+            loading && items.length > 0 ? `${translate('anime.refreshing')} ` : '',
             translate('anime.showingCount', { shown: visibleItems.length, total: items.length })))
 
         return h('div', { className: 'qb-anime' },
@@ -2177,13 +2464,22 @@ window.__ModuleLoader__.load({
                 onClick: () => { void (season === '' ? loadSeasons() : loadItems(season)) },
               }, translate('action.retry')))
             : null,
-          loading
+          loading && items.length === 0
             ? h('div', { className: 'qb-empty' }, translate('anime.loading'))
             : items.length === 0
-              ? h('div', { className: 'qb-empty' }, translate('anime.empty'))
+              ? (error !== null ? null : h(EmptyState, {
+                text: translate('anime.empty'),
+                action: season === '' ? undefined : translate(syncing ? 'anime.syncing' : 'anime.sync'),
+                disabled: syncing,
+                onAction: () => { void sync() },
+              }))
               : visibleItems.length === 0
-                ? h('div', { className: 'qb-empty' }, translate('anime.filterEmpty'))
-                : h('div', { className: 'qb-anime-list', role: 'list' },
+                ? h(EmptyState, {
+                  text: translate('anime.filterEmpty'),
+                  action: translate('action.clearFilters'),
+                  onAction: clearFilters,
+                })
+                : h('div', { className: 'qb-anime-list', role: 'list', 'aria-busy': loading },
                   visibleItems.map(item => h(AnimeRow, {
                   key: item.animeId,
                   item,
@@ -2191,7 +2487,7 @@ window.__ModuleLoader__.load({
                   busy: busyId === item.animeId,
                   disabled: busyId !== '' && busyId !== item.animeId,
                   onSubscribe: () => { void subscribe(item) },
-                  onOpen: () => { setDetailId(item.animeId) },
+                  onOpen: () => { openDetail(item.animeId) },
                 }))))
       }
 
@@ -2201,7 +2497,21 @@ window.__ModuleLoader__.load({
         const feedsState = useFeeds()
         const { state, connectionError, actionError, loading, pending, readState, run, lookup, lookupEpisodes, dismissActionError } = feedsState
         const [tab, setTab] = useState('anime')
-        const [search, setSearch] = useState('')
+        /** Each list keeps its own search, so switching tabs does not lose it. */
+        const [searches, setSearches] = useState({ feeds: '', rules: '' })
+        const search = searches[tab] ?? ''
+        const setSearch = (value) => { setSearches(previous => ({ ...previous, [tab]: value })) }
+        const [reloadToken, setReloadToken] = useState(0)
+        const scroller = useRef(null)
+        const tabScroll = useRef({})
+        const switchTab = (next) => {
+          if (next === tab) return
+          tabScroll.current[tab] = scroller.current?.scrollTop ?? 0
+          setTab(next)
+        }
+        useLayoutEffect(() => {
+          if (scroller.current !== null) scroller.current.scrollTop = tabScroll.current[tab] ?? 0
+        }, [tab])
         const [hideDisabled, setHideDisabled] = useState(readHideDisabled)
         useEffect(() => { writeHideDisabled(hideDisabled) }, [hideDisabled])
         const [dialog, setDialog] = useState(null)
@@ -2236,17 +2546,21 @@ window.__ModuleLoader__.load({
             .some(value => String(value ?? '').toLowerCase().includes(query)))
         }, [rules, query, hideDisabled])
 
-        const closeDialog = useCallback(() => { setDialog(null) }, [])
+        const closeDialog = useCallback(() => {
+          setDialog(null)
+          // The dialog showed its own failure; do not repeat it on the page.
+          dismissActionError()
+        }, [dismissActionError])
 
         /** Run one mutation, close the dialog on success, and announce it. */
         const submit = useCallback(async (action, arguments_, toastKey, pendingKey) => {
           const outcome = await run(action, arguments_, pendingKey)
           if (outcome.ok === true) {
-            closeDialog()
+            setDialog(null)
             notify(toastKey)
           }
           return outcome
-        }, [run, closeDialog, notify])
+        }, [run, notify])
 
         /** Save the qBittorrent address from the plugin connection dialog. */
         const saveBaseUrl = useCallback(async (baseUrl) => {
@@ -2287,8 +2601,9 @@ window.__ModuleLoader__.load({
         const addAnimeMagnet = useCallback(async (animeId, magnet) => {
           const outcome = await run('addMagnet', { animeId, magnet }, `magnet:${animeId}`)
           if (outcome.ok === true) notify('toast.magnetAdded')
+          else dismissActionError() // The form shows the refusal next to its field.
           return outcome
-        }, [run, notify])
+        }, [run, notify, dismissActionError])
 
         /** Import matching files into Sonarr from the anime detail page. */
         const manualImportAnime = useCallback(async (animeId) => {
@@ -2298,9 +2613,11 @@ window.__ModuleLoader__.load({
             notify(result.completed === false ? 'toast.manualImportStarted' : 'toast.manualImported', {
               count: result.episodes ?? result.count ?? 0,
             })
+          } else {
+            dismissActionError() // The detail shows the refusal itself.
           }
           return outcome
-        }, [run, notify])
+        }, [run, notify, dismissActionError])
 
         /** Ask before deleting finished torrents for one anime. */
         const openClearRecords = useCallback((animeId, title) => {
@@ -2347,7 +2664,11 @@ window.__ModuleLoader__.load({
             }, h(KeyGlyph), translate('action.connection')),
             h('button', {
               type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
-              onClick: () => { void readState() }, disabled: loading || pending !== null,
+              onClick: () => {
+                void readState()
+                setReloadToken(value => value + 1)
+              },
+              disabled: loading || pending !== null,
             }, h(RefreshGlyph), translate('action.reload')),
             tab === 'feeds'
               ? h('button', {
@@ -2361,49 +2682,68 @@ window.__ModuleLoader__.load({
                 }, h(PlusGlyph), translate('action.addRule'))
                 : null))
 
-        const tabs = h('div', { className: 'qb-tabs', role: 'tablist' },
-          h('button', {
-            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-anime',
-            'aria-selected': tab === 'anime',
-            onClick: () => { setTab('anime'); setSearch('') },
-          }, translate('tabs.anime')),
-          h('button', {
-            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-feeds',
-            'aria-selected': tab === 'feeds',
-            onClick: () => { setTab('feeds'); setSearch('') },
-          }, translate('tabs.feeds'),
-          state === null ? null : h('span', { className: 'qb-count' }, String(feedRows.length))),
-          h('button', {
-            type: 'button', className: 'qb-tab', role: 'tab', id: 'qb-tab-rules',
-            'aria-selected': tab === 'rules',
-            onClick: () => { setTab('rules'); setSearch('') },
-          }, translate('tabs.rules'),
-          state === null ? null : h('span', { className: 'qb-count' }, String(rules.length))))
+        const tabChoices = [
+          ['anime', null],
+          ['feeds', feedRows.length],
+          ['rules', rules.length],
+        ]
+        /** Arrow keys, Home and End move between tabs, per the ARIA tabs pattern. */
+        const onTabKeyDown = (event) => {
+          const index = tabChoices.findIndex(([key]) => key === tab)
+          const last = tabChoices.length - 1
+          const target = event.key === 'ArrowRight' ? (index === last ? 0 : index + 1)
+            : event.key === 'ArrowLeft' ? (index === 0 ? last : index - 1)
+              : event.key === 'Home' ? 0 : event.key === 'End' ? last : -1
+          if (target === -1) return
+          event.preventDefault()
+          switchTab(tabChoices[target][0])
+          event.currentTarget.children[target]?.focus()
+        }
+        const tabs = h('div', { className: 'qb-tabs', role: 'tablist', 'aria-label': translate('page.title'), onKeyDown: onTabKeyDown },
+          tabChoices.map(([key, count]) => h('button', {
+            key, type: 'button', className: 'qb-tab', role: 'tab', id: `qb-tab-${key}`,
+            'aria-selected': tab === key,
+            'aria-controls': key === 'anime' ? 'qb-panel-anime' : 'qb-panel-list',
+            tabIndex: tab === key ? 0 : -1,
+            onClick: () => { switchTab(key) },
+          }, translate(`tabs.${key}`),
+          state === null || count === null ? null : h('span', { className: 'qb-count' }, String(count)))))
+
+        const connectionButton = (error) => CONNECTION_CODES.has(error.code)
+          ? h('button', {
+            type: 'button', className: 'qb-btn',
+            onClick: () => { void openConnection() },
+          }, translate('action.connection'))
+          : null
 
         const notices = []
+        /** Outcomes of an action float over the page, visible at any scroll position. */
+        const floating = []
         if (connectionError !== null) {
           notices.push(h('div', { key: 'connection', className: 'qb-notice', 'data-tone': 'error', role: 'alert' },
             h('span', { className: 'qb-notice-text' }, describeError(connectionError)),
+            connectionButton(connectionError),
             h('button', {
               type: 'button', className: 'qb-btn',
               onClick: () => { void readState() }, disabled: loading,
             }, translate('action.retry'))))
         }
-        if (actionError !== null) {
-          notices.push(h('div', {
+        if (actionError !== null && dialog === null) {
+          floating.push(h('div', {
             key: 'action',
             className: 'qb-notice',
             'data-tone': actionError.code === 'error.partial' ? 'warn' : 'error',
             role: 'alert',
           },
           h('span', { className: 'qb-notice-text' }, describeError(actionError)),
+          connectionButton(actionError),
           h('button', {
             type: 'button', className: 'qb-btn', 'data-variant': 'ghost',
             onClick: dismissActionError,
           }, translate('action.dismiss'))))
         }
         if (toast !== null) {
-          notices.push(h('div', { key: 'toast', className: 'qb-notice', 'data-tone': 'success', role: 'status' },
+          floating.push(h('div', { key: 'toast', className: 'qb-notice', 'data-tone': 'success', role: 'status' },
             h('span', { className: 'qb-notice-text' }, translate(toast.key, toast.params))))
         }
 
@@ -2440,20 +2780,35 @@ window.__ModuleLoader__.load({
               : translate('state.emptyFiltered')
 
         const rows = tab === 'feeds' ? visibleFeeds : visibleRules
-        const body = tab === 'anime'
-          ? h(AnimeTab, {
+        const emptyAction = query !== ''
+          ? { action: translate('action.clearSearch'), onAction: () => { setSearch('') } }
+          : tab === 'feeds'
+            ? { action: translate('action.addFeed'), onAction: () => { setDialog({ kind: 'addFeed' }) } }
+            : allHidden
+              ? { action: translate('action.showDisabled'), onAction: () => { setHideDisabled(false) } }
+              : { action: translate('action.addRule'), onAction: () => { setDialog({ kind: 'addRule' }) } }
+        // Hidden rather than unmounted, so season, filters and an open detail survive a tab switch.
+        const animePanel = h('div', {
+          role: 'tabpanel', id: 'qb-panel-anime', 'aria-labelledby': 'qb-tab-anime', hidden: tab !== 'anime',
+        },
+          h(AnimeTab, {
             t: translate,
+            active: tab === 'anime',
+            reloadToken,
+            scroller,
             onSubscribe: subscribeAnime,
             onAddMagnet: addAnimeMagnet,
             onManualImport: manualImportAnime,
             onOpenClearRecords: openClearRecords,
             onOpenRedownload: openRedownload,
             revision: state,
-          })
+          }))
+        const body = tab === 'anime'
+          ? null
           : state === null
           ? (loading ? h('div', { className: 'qb-empty' }, translate('state.loading')) : null)
           : rows.length === 0
-            ? h('div', { className: 'qb-empty' }, rowEmpty)
+            ? h(EmptyState, { text: rowEmpty, ...emptyAction })
             : h('div', { className: 'qb-list', role: 'list' },
               tab === 'feeds'
                 ? visibleFeeds.map(row => h(FeedRow, {
@@ -2532,7 +2887,7 @@ window.__ModuleLoader__.load({
               onSubmit: async (name, episodes, removeExisting) => {
                 const outcome = await run('redownload', { name, episodes, removeExisting }, name)
                 if (outcome.ok === true) {
-                  closeDialog()
+                  setDialog(null)
                   notify('redownload.result', {
                     added: outcome.result?.added ?? 0,
                     skipped: outcome.result?.skipped ?? 0,
@@ -2551,7 +2906,7 @@ window.__ModuleLoader__.load({
               onSubmit: async () => {
                 const outcome = await run('clearAnimeRecords', { animeId: dialog.animeId }, `clear:${dialog.animeId}`)
                 if (outcome.ok === true) {
-                  closeDialog()
+                  setDialog(null)
                   const removed = outcome.result?.removed ?? 0
                   if (removed > 0) {
                     notify('clear.result', { removed, skipped: outcome.result?.skipped ?? 0 })
@@ -2573,8 +2928,14 @@ window.__ModuleLoader__.load({
 
         return h('div', { className: 'qb-page' },
           h('style', null, STYLES),
-          h('div', { className: 'qb-scroll' },
-            h('div', { className: 'qb-content' }, header, tabs, notices, toolbar, body, footer)),
+          h('div', { className: 'qb-scroll', ref: scroller },
+            h('div', { className: 'qb-content' }, header, tabs, notices, animePanel,
+              h('div', {
+                role: 'tabpanel', id: 'qb-panel-list', hidden: tab === 'anime',
+                'aria-labelledby': tab === 'rules' ? 'qb-tab-rules' : 'qb-tab-feeds',
+              }, toolbar, body),
+              footer)),
+          h('div', { className: 'qb-toasts', 'aria-live': 'polite' }, floating),
           dialogNode)
       }
 

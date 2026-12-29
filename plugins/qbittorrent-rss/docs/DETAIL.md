@@ -127,8 +127,10 @@ blue tag after the green subscribed badge.
 
 ### Anime detail
 
-Double-clicking a season row (or pressing **详情**) opens a detail view for that
-anime:
+Clicking a show's title (or double-clicking its row, or pressing **详情**) opens a
+detail view for that anime. The icon next to the title opens its ACG Secrets page
+in a new window. Going back restores the list's scroll position, and switching
+tabs keeps the season, filters, search and an open detail. The view shows:
 
 - **Sonarr**: the matched series, its path, imported release groups, imported/total
   episode counts and the regular-season episodes with air date and status
